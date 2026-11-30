@@ -4117,7 +4117,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
   }catch(e){}
 // «Pregúntale a Claude» quitado (lo pidió Daniel, 25 oct); queda la versión bajo el inicio
-{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 27 nov, 12:14';$('#homeNote').after(v);}
+{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 30 nov, 12:18';$('#homeNote').after(v);}
 // COC compartido desde otra app del móvil (Archivos, Outlook, WhatsApp…: «Compartir» → COP). El service worker lo deja en la
 // caché «cop-compartido» y abre la app con ?compartido=N; aquí se recoge y sigue igual que «Añadir COC» desde el inicio
 async function recibirCompartido(){
@@ -7710,6 +7710,8 @@ const Maquinas=(()=>{
   async function wordDe(p){
     const zip=await JSZip.loadAsync(b64(TPL));
     zip.file('word/document.xml',escribir(await zip.file('word/document.xml').async('string'),p));
+    // el recuadro vacío de la portada (cabecera de la 1.ª página) se deja fino, como en el COP general
+    const hf=zip.file('word/header1.xml');if(hf)zip.file('word/header1.xml',(await hf.async('string')).replace(/<w:trHeight w:val="(\d+)"\/>/g,(m,v)=>+v>3000?'<w:trHeight w:val="349"/>':m));
     return zip.generateAsync({type:'blob',compression:'DEFLATE',mimeType:DOCX_MIME});
   }
   async function cargarWord(file){
