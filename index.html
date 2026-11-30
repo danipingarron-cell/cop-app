@@ -4117,7 +4117,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
   }catch(e){}
 // «Pregúntale a Claude» quitado (lo pidió Daniel, 25 oct); queda la versión bajo el inicio
-{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 30 nov, 12:18';$('#homeNote').after(v);}
+{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 30 nov, 12:21';$('#homeNote').after(v);}
 // COC compartido desde otra app del móvil (Archivos, Outlook, WhatsApp…: «Compartir» → COP). El service worker lo deja en la
 // caché «cop-compartido» y abre la app con ?compartido=N; aquí se recoge y sigue igual que «Añadir COC» desde el inicio
 async function recibirCompartido(){
@@ -5873,7 +5873,7 @@ const MedirCinta=(()=>{
   // ---------- panel ----------
   const FOTOS={}; // fotos de esta sesión (no se guardan en el COP: ocuparían mucho en el móvil)
   const CSS=`.cinta-bar{margin:6px 0 10px}.cinta-btn{display:flex;align-items:center;gap:8px;width:100%;justify-content:center;padding:11px 14px;border-radius:12px;border:1.5px dashed #e0a800;background:#fff8e1;color:#5d4300;font-weight:700;font-size:15px}
-.cinta-btn{flex-wrap:wrap}.cinta-btn small{font-weight:500;opacity:.8;width:100%;text-align:center}
+.cinta-btn{flex-wrap:wrap}#cintaDlg .cp .mic{border:0;background:#ede7f6;color:#4527a0;border-radius:10px;width:44px;height:40px;font-size:19px}#cintaDlg .cp .mic.on{background:#d32f2f;color:#fff;animation:cpul 1s infinite}@keyframes cpul{50%{opacity:.6}}#cintaDlg .dicall{display:block;margin:10px 16px 0;width:calc(100% - 32px);padding:12px;border-radius:12px;border:1.5px solid #4527a0;background:#ede7f6;color:#4527a0;font-weight:700;font-size:15px}#cintaDlg .dicall.on{background:#d32f2f;border-color:#d32f2f;color:#fff}#cintaDlg .dicoye{margin:6px 16px 0;font-size:13.5px;color:#4527a0;font-style:italic}#cintaDlg .cp input.dic{border-color:#4527a0;background:#ede7f6}.cinta-btn small{font-weight:500;opacity:.8;width:100%;text-align:center}
 #cintaDlg{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.45);display:flex;justify-content:center;align-items:stretch}
 #cintaDlg .cz{background:#fff;color:#1b1b1b;width:100%;max-width:760px;overflow:auto;-webkit-overflow-scrolling:touch;padding:0 0 90px}
 #cintaDlg header{position:sticky;top:0;background:#ffc400;padding:12px 16px;display:flex;align-items:center;gap:10px;z-index:2}
@@ -5916,8 +5916,8 @@ const MedirCinta=(()=>{
   function cerrar(){const d=document.getElementById('cintaDlg');if(d)d.remove();document.documentElement.style.overflow=''}
   function filaPunto(p){const P=st().p,F=FOTOS[p.k];
     let h=`<div class="cp${p.op?' op':''}" data-ck="${p.k}"><div class="cn"><b>${esc(p.n)}</b>${p.d?`<span>${esc(p.d)}</span>`:''}</div>
-      <input inputmode="numeric" placeholder="mm" value="${esc(P[p.k]||'')}" class="${F&&F.est?F.est:''}" aria-label="${esc(p.n)}: lectura de la cinta en mm">
-      <button type="button" class="cam" title="Foto de la cinta" aria-label="Foto de la cinta en ${esc(p.n)}">📷</button>`;
+      <input inputmode="numeric" enterkeyhint="next" placeholder="mm" value="${esc(P[p.k]||'')}" class="${F&&F.est?F.est:''}" aria-label="${esc(p.n)}: lectura de la cinta en mm">
+      <button type="button" class="mic${DIC&&DIC.k===p.k?' on':''}" title="Dictar la lectura" aria-label="Dictar la lectura en ${esc(p.n)}">🎤</button>`;
     if(F&&F.leyendo)h+=`<div class="leyendo">Leyendo el número de la cinta en el móvil…</div>`;
     if(F&&F.url){const n=F.nums||[],L=lectura(F),r=F.regla;
       h+=`<div class="cf"><button type="button" class="fi" data-ver aria-label="Ver la foto y marcar la plomada"><img alt="" src="${F.url}">${F.W?`<i class="mira" style="left:${F.px/F.W*100}%"></i>`:''}</button>
@@ -5927,8 +5927,9 @@ const MedirCinta=(()=>{
     return h+'</div>'}
   function pintar(){const d=document.getElementById('cintaDlg');if(!d)return;const sc=d.querySelector('.cz')?d.querySelector('.cz').scrollTop:0;
     const ps=PUNTOS(),base=ps.filter(p=>!p.op),op=ps.filter(p=>p.op),L=cotas(),av=avisos(),hay=L.filter(c=>!isNaN(c.v)&&c.el);
-    let h=`<div class="cz"><header><b>📏 Medir con cinta y fotos</b><button type="button" data-cx>Cerrar</button></header>
-    <div class="ci">Estira la cinta en el suelo a lo largo del camión, de punta a punta. En cada punto baja la plomada hasta la cinta y haz la foto con la plomada <b>en el centro</b>, que se vea el número. La app lee el número y resta. Da igual si el 0 está delante o detrás.</div>
+    let h=`<div class="cz"><header><b>📏 Medir con cinta</b><button type="button" data-cx>Cerrar</button></header>
+    <div class="ci">Estira la cinta en el suelo a lo largo del camión, de punta a punta. En cada punto baja la plomada y apunta lo que marca la cinta (en mm): escríbelo, toca 🎤 en el punto, o díctalas todas seguidas. La app resta. Da igual si el 0 está delante o detrás.</div>
+    <button type="button" class="dicall${DIC&&!DIC.k?' on':''}" data-dicall>${DIC&&!DIC.k?'⏹ Parar el dictado':'🎤 Dictar las lecturas'}</button>${DIC&&!DIC.k?`<div class="dicoye">${DIC.oye?esc(DIC.oye):'Te escucho… di «frontal, cero; eje uno, mil cuatrocientos; eje dos, cinco mil cuatrocientos; trasera…»'}</div>`:''}
     <div class="ejes">Ejes: <button type="button" data-ej="-1" aria-label="Un eje menos">−</button><b>${nEjes()}</b><button type="button" data-ej="1" aria-label="Un eje más">+</button></div>
     <h4>Lecturas de la cinta (mm)</h4>${base.map(filaPunto).join('')}
     <button type="button" class="mas" data-op>${verOp?'▾ Menos puntos':'▸ Más puntos (cabina, depósitos'+(pal()?', estabilizador, volteo':'')+')'}</button>${verOp?op.map(filaPunto).join(''):''}
@@ -5955,21 +5956,77 @@ const MedirCinta=(()=>{
     const pon=()=>{mi.style.left=pt.style.left=F.px/F.W*100+'%';pt.style.top=F.py/F.H*100+'%';const L=lectura(F);vl.innerHTML=L?`Lectura: <b>${L.mm} mm</b>`:'Sin lectura'};pon();
     vi.addEventListener('click',e=>{const r=vi.getBoundingClientRect();F.px=(e.clientX-r.left)/r.width*F.W;F.py=(e.clientY-r.top)/r.height*F.H;ponLectura(k);pon()});
     v.querySelector('[data-vx]').onclick=()=>{v.remove();pintar()}}
+  // ---------- dictado de las lecturas (25 nov: Daniel prefiere decir o escribir lo que marca la cinta; más exacto que la foto) ----------
+  const NUMW={cero:0,un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,veintiuno:21,veintiun:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100,ciento:100,doscientos:200,trescientos:300,cuatrocientos:400,quinientos:500,seiscientos:600,setecientos:700,ochocientos:800,novecientos:900,doscientas:200,trescientas:300,cuatrocientas:400,quinientas:500,seiscientas:600,setecientas:700,ochocientas:800,novecientas:900};
+  const llano=t=>String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  // «mil cuatrocientos» → 1400, «5.400» / «5 400» → 5400, «1,5 metros» → 1500
+  function aNum(t){t=llano(t).replace(/(\d)[.\s](?=\d{3}\b)/g,'$1').trim();
+    let m=t.match(/^(\d+(?:[.,]\d+)?)\s*(m|metros?|cm|centimetros?|mm|milimetros?)?\b/);
+    if(m){let v=+m[1].replace(',','.');const u=m[2]||'';if(/^m(etro)?/.test(u)&&!/^mm|^mil/.test(u))v*=1000;else if(/^c/.test(u))v*=10;return {v:Math.round(v),n:m[0].length}}
+    const ws=t.split(/\s+/);let tot=0,cur=0,usados=0,hay=false;
+    for(let i=0;i<ws.length;i++){const w=ws[i];
+      if(w==='y'&&hay&&NUMW[ws[i+1]]!==undefined){usados++;continue}
+      if(w==='mil'){cur=(cur||1)*1000;tot+=cur;cur=0;usados++;hay=true;continue}
+      if(NUMW[w]!==undefined){cur+=NUMW[w];usados++;hay=true;continue}
+      break}
+    if(!hay)return null;return {v:tot+cur,n:ws.slice(0,usados).join(' ').length}}
+  const ORD={primer:1,primero:1,segundo:2,tercer:3,tercero:3,cuarto:4,quinto:5};
+  const ALIAS=[[/^(frontal|parte delantera|delantera|frente del (camion|vehiculo)|principio del (camion|vehiculo)|inicio del (camion|vehiculo)|delante)/,'fr'],
+    [/^(trasera|parte trasera|final del (camion|vehiculo)|fin del (camion|vehiculo)|detras|atras)/,'tr'],
+    [/^(inicio|principio|comienzo) de (la )?(caja|carroceria)|^(frente|frontal) de (la )?caja/,'ic'],[/^(final|fin) de (la )?(caja|carroceria)/,'fc'],
+    [/^(final de (la )?)?cabina/,'cab'],[/^(inicio|principio) de (la )?(maquina|grua)|^(maquina|grua)/,'im'],[/^estabilizador/,'est'],[/^(punto de )?volteo/,'pv'],
+    [/^deposito (de )?(combustible|gasoil|gasoleo) derech/,'dcd'],[/^deposito (de )?(combustible|gasoil|gasoleo) izquierd/,'dci'],[/^deposito (de )?(combustible|gasoil|gasoleo)/,'dc'],
+    [/^deposito (de )?aceite derech/,'dad'],[/^deposito (de )?aceite izquierd/,'dai'],[/^deposito (de )?aceite/,'da']];
+  function puntoDe(t0){const t=t0.replace(/^((el|la|del|de la|centro del?|en el|en la|y)\s+)+/,''),o=t0.length-t.length,r=puntoDe0(t);return r&&{k:r.k,n:r.n+o}}
+  function puntoDe0(t){
+    let m=t.match(/^eje (\d|uno|un|dos|tres|cuatro|cinco)\b/);if(m)return {k:'e'+(+m[1]||NUMW[m[1]]),n:m[0].length};
+    m=t.match(/^(primer|primero|segundo|tercer|tercero|cuarto|quinto) eje\b/);if(m)return {k:'e'+ORD[m[1]],n:m[0].length};
+    if(/^ultimo eje/.test(t))return {k:'e'+nEjes(),n:10};
+    for(const [re,k] of ALIAS){const x=t.match(re);if(x){let k2=k;if(pal()){if(k==='dc')k2='dcd';if(k==='da')k2='dad'}else{if(/^dc/.test(k))k2='dc';if(/^da/.test(k))k2='da'}return {k:k2,n:x[0].length}}}
+    return null}
+  // texto dictado → [{k,v}]: cada punto con el número que va después
+  function leerDictado(txt){const out=[];let t=llano(txt).replace(/[,;:.](?!\d)/g,' ').replace(/\s+/g,' ').trim();
+    while(t){const p=puntoDe(t);if(!p){t=t.replace(/^\S+\s*/,'');continue}
+      t=t.slice(p.n).trim().replace(/^(en|a|marca|esta en|pone|son)\s+/,'');const n=aNum(t);
+      if(n){out.push({k:p.k,v:n.v});t=t.slice(n.n).trim()}}
+    return out}
+  let DIC=null;
+  const SR=()=>window.SpeechRecognition||window.webkitSpeechRecognition;
+  function pararDic(){if(DIC){const r=DIC.rec;DIC=null;try{r.stop()}catch(e){}}pintar()}
+  function dictar(k){if(DIC){const era=DIC.k;pararDic();if(era===k)return}
+    const R=SR();if(!R){showMsg('Este navegador no deja dictar. Escribe las lecturas.',true);return}
+    const rec=new R();rec.lang='es-ES';rec.continuous=!k;rec.interimResults=true;rec.maxAlternatives=1;DIC={rec,k,oye:''};
+    rec.onresult=ev=>{if(!DIC||DIC.rec!==rec)return;let fin='',tmp='';for(let i=ev.resultIndex;i<ev.results.length;i++){const r=ev.results[i];if(r.isFinal)fin+=r[0].transcript+' ';else tmp+=r[0].transcript}
+      DIC.oye=(fin||tmp).trim();
+      if(fin){const P=st().p;let puestos=[];
+        if(k){const n=aNum(fin.replace(/^\D*?(?=\d|[a-z])/i,''))||aNum(fin);if(n){P[k]=String(n.v);puestos.push(k)}}
+        else for(const x of leerDictado(fin)){P[x.k]=String(x.v);puestos.push(x.k);if(/^e\d$/.test(x.k)&&+x.k[1]>nEjes())st().ejes=+x.k[1];if(PUNTOS().find(p=>p.k===x.k&&p.op))verOp=true}
+        guardar();if(k){pararDic();marcar(puestos);return}}
+      pintar();marcar(DIC&&fin?leerDictado(fin).map(x=>x.k):[])};
+    rec.onerror=e=>{if(e.error==='not-allowed')showMsg('Permite el micrófono para dictar.',true);pararDic()};
+    rec.onend=()=>{if(DIC&&DIC.rec===rec){if(!k){try{rec.start()}catch(e){pararDic()}}else pararDic()}};
+    try{rec.start()}catch(e){DIC=null;showMsg('No se pudo empezar a dictar.',true)}
+    pintar()}
+  function marcar(ks){for(const k of ks){const i=document.querySelector(`#cintaDlg [data-ck="${k}"] input`);if(i){i.classList.add('dic');setTimeout(()=>i.classList.remove('dic'),2500)}}}
   document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;
     const b=t.closest('.cinta-btn');if(b){e.preventDefault();abrir();return}
     const d=t.closest('#cintaDlg');if(!d)return;
-    if(t.closest('[data-cx]')){cerrar();return}
-    if(t.closest('[data-pasar]')){pasar();return}
+    if(t.closest('[data-cx]')){if(DIC)pararDic();cerrar();return}
+    if(t.closest('[data-dicall]')){dictar(null);return}
+    if(t.closest('[data-pasar]')){if(DIC)pararDic();pasar();return}
     if(t.closest('[data-op]')){verOp=!verOp;pintar();return}
     const ej=t.closest('[data-ej]');if(ej){st().ejes=Math.max(2,Math.min(pal()?5:4,nEjes()+ +ej.dataset.ej));guardar();pintar();return}
     const row=t.closest('[data-ck]');if(!row)return;const k=row.dataset.ck;
+    if(t.closest('.mic')){dictar(k);return}
     if(t.closest('.cam')){foto(k);return}
     if(t.closest('[data-ver]')){ver(k);return}});
   document.addEventListener('input',e=>{const i=e.target;if(!i.closest||!i.closest('#cintaDlg [data-ck]')||i.tagName!=='INPUT')return;
     const k=i.closest('[data-ck]').dataset.ck;st().p[k]=i.value.replace(/[^\d.,]/g,'');i.classList.remove('lei','rev');if(FOTOS[k])FOTOS[k].est='';guardar();
     clearTimeout(i._t);i._t=setTimeout(()=>{const f=document.activeElement===i;pintar();if(f){const n=document.querySelector(`#cintaDlg [data-ck="${k}"] input`);if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}}},700)});
+  document.addEventListener('keydown',e=>{const i=e.target;if(e.key!=='Enter'||!i.closest||!i.closest('#cintaDlg [data-ck]'))return;e.preventDefault();
+    const all=[...document.querySelectorAll('#cintaDlg [data-ck] input')],n=all[all.indexOf(i)+1];if(n)n.focus();else i.blur()});
   // ---------- botón en el apartado de masas y dimensiones ----------
-  const BTN='<div class="cinta-bar"><button type="button" class="cinta-btn">📏 Medir con cinta y fotos <small>La app lee la cinta en cada foto y saca voladizos, ejes y caja</small></button></div>';
+  const BTN='<div class="cinta-bar"><button type="button" class="cinta-btn">📏 Medir con cinta <small>Escribe o dicta lo que marca la cinta en cada punto y la app saca voladizos, ejes y caja</small></button></div>';
   function decorar(){if(putz())return;
     if(!document.getElementById('cintaCss')){const s=document.createElement('style');s.id='cintaCss';s.textContent=CSS;document.head.appendChild(s)}
     if(pal()){if(typeof PAL_MODEL==='undefined'||!PAL_MODEL)return;const i=document.querySelector(`[data-slot="${PAL_MODEL.key.vd.id}"]`);if(!i)return;
@@ -5978,7 +6035,7 @@ const MedirCinta=(()=>{
     const t=sb.querySelector('.micg-bar')||sb.querySelector('.sectools');if(t)t.insertAdjacentHTML('afterend',BTN);else sb.insertAdjacentHTML('afterbegin',BTN)}
   let pend=false;
   new MutationObserver(()=>{if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;try{decorar()}catch(e){console.warn('Cinta',e)}})}).observe(document.body,{childList:true,subtree:true});
-  return {abrir,cotas,numeros,_:{leerCinta}};
+  return {abrir,cotas,numeros,_:{leerCinta,leerDictado,aNum}};
 })();
 
 /* Fotos de la revisión (lo pidió Daniel, 14 oct): en el apartado Fotografías de los dos COP, un solo botón «Fotos revisión» para hacer
