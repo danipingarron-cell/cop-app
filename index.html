@@ -4074,7 +4074,11 @@ readCoc=async function(files){
         const n=Math.min(pdf.numPages,15),its=[];
         for(let i=1;i<=n;i++){const p=await pdf.getPage(i),vp=p.getViewport({scale:1}),tc=await p.getTextContent();
           for(const it of tc.items)if(it.str&&it.str.trim())its.push({pg:pg+i,s:it.str,x:it.transform[4],y:vp.height-it.transform[5],w:it.width,h:Math.abs(it.transform[3])})}
-        if(its.reduce((a,i)=>a+i.s.trim().length,0)>300){items.push(...its);pg+=n}
+        // 3 dic (Daniel, COC Renault K520): las fotocopiadoras (Canon…) meten en el PDF escaneado su propio texto, leído mal y con las
+        // columnas mezcladas; si con ese texto salen muy pocos datos, el PDF se lee como escaneado, con el lector de la app
+        const malo=its.length&&/CERTIFICADO\s+DE\s+CONFORMIDAD|CERTIFICATE\s+OF\s+CONFORMITY|Übereinstimmungsbescheinigung/i.test(its.map(x=>x.s).join(' '))&&(()=>{
+          try{const t=its.map(x=>({...x,pg:x.pg-pg}));return !CocLector.esFichaC(t)&&CocLector.cuantos(CocLector.leer(t))<6}catch(e){return false}})();
+        if(its.reduce((a,i)=>a+i.s.trim().length,0)>300&&!malo){items.push(...its);pg+=n}
         else for(let i=1;i<=Math.min(pdf.numPages,6);i++)fotos.push({c:await paginaCanvas(pdf,i),pdf,i}); // PDF escaneado
       }else fotos.push({c:await fotoCanvas(f)});
     }
@@ -4152,7 +4156,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
   }catch(e){}
 // «Pregúntale a Claude» quitado (lo pidió Daniel, 25 oct); queda la versión bajo el inicio
-{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 3 dic, 11:46';$('#homeNote').after(v);}
+{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 3 dic, 12:47';$('#homeNote').after(v);}
 // COC compartido desde otra app del móvil (Archivos, Outlook, WhatsApp…: «Compartir» → COP). El service worker lo deja en la
 // caché «cop-compartido» y abre la app con ?compartido=N; aquí se recoge y sigue igual que «Añadir COC» desde el inicio
 async function recibirCompartido(){
