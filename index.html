@@ -1941,7 +1941,8 @@ $('#cocbtn').onclick=()=>openPicker('coc');
 const PDFJS='lib/pdfjs/';
 let SAMPLE=null, SAMPLE_LIMITS=null;
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('no se pudo cargar el lector de PDF'));document.head.appendChild(s)})}
-async function pdfLib(){if(!window.pdfjsLib){await loadScript(PDFJS+'pdf.min.js');await loadScript(PDFJS+'pdf.worker.min.js')}return window.pdfjsLib}
+async function pdfLib(){if(!window.pdfjsLib){await loadScript(PDFJS+'pdf.min.js');await loadScript(PDFJS+'pdf.worker.min.js')}
+  if(!window.pdfjsLib||!window.pdfjsLib.getDocument)throw new Error('el lector de PDF no está guardado en este aparato: abre la app una vez con internet');return window.pdfjsLib}
 const canvasBlob=c=>new Promise(r=>c.toBlob(r,'image/jpeg',0.88));
 async function pdfToInput(file,maxImgs){
   const lib=await pdfLib();
@@ -4151,7 +4152,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
   }catch(e){}
 // «Pregúntale a Claude» quitado (lo pidió Daniel, 25 oct); queda la versión bajo el inicio
-{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 3 dic, 09:49';$('#homeNote').after(v);}
+{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 3 dic, 11:46';$('#homeNote').after(v);}
 // COC compartido desde otra app del móvil (Archivos, Outlook, WhatsApp…: «Compartir» → COP). El service worker lo deja en la
 // caché «cop-compartido» y abre la app con ?compartido=N; aquí se recoge y sigue igual que «Añadir COC» desde el inicio
 async function recibirCompartido(){
