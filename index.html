@@ -2019,6 +2019,7 @@ function cocValue(data,key){
   return String(v).replace(/\s+/g,' ').trim();
 }
 function showCoc(data,fname){
+  if(typeof CocLector!=='undefined'&&CocLector.vinMarca)CocLector.vinMarca(data); // bastidor con las 3 primeras letras de su marca (3 dic, VR631 → VF631)
   const rows=[];
   for(const [key,name,slot] of cocTargets()){
     const nv=cocValue(data,key);if(!nv||/^null$/i.test(nv))continue;
@@ -3479,6 +3480,9 @@ const CocLector=(()=>{
         const c=u.slice(i,i+17).replace(/O|Q/g,'0').replace(/I/g,'1');if(c.length===17&&/^[A-Z0-9]+$/.test(c)&&[...c].filter((x,k)=>x!==b[k]).length<=3)vs.push(c)}}
       vs.shift();if(vs.length>=3){const v=[...b].map((x,k)=>{const n={};for(const c of vs)n[c[k]]=(n[c[k]]||0)+1;const [m,q]=Object.entries(n).sort((p,q)=>q[1]-p[1])[0];return q*2>vs.length?m:x}).join('');
         if(VIN.test(v))r.bastidor=v}}
+    // 3 dic (Daniel, COC Renault escaneado): el OCR leyó «VR631…» en vez de «VF631…». Las 3 primeras letras (WMI) dicen el fabricante:
+    // si no son de la marca leída y solo cambia una letra respecto a una suya, se pone la de la marca
+    vinMarca(r);
     // homologación del vehículo: la primera después de 0.10/0.11 (antes puede haber las de emisiones o componentes)
     const i10=Math.max(pos('0.10'),pos('0.11'));let h=null;
     for(let k=Math.max(0,i10);k<T.length&&!h;k++){const m=T[k].match(HOMOL);if(m)h=m[0]}
@@ -3586,6 +3590,12 @@ const CocLector=(()=>{
     return r;
   }
   const leer=items=>campos(lineas(items));
+  const WMI_MARCA={VF6:/RENAULT/i,VF1:/RENAULT/i,VF8:/RENAULT/i,VS5:/RENAULT/i,WDB:/MERCEDES/i,WDF:/MERCEDES/i,WDD:/MERCEDES/i,W1T:/MERCEDES/i,W1V:/MERCEDES/i,
+    WMA:/\bMAN\b/i,WMW:/\bMAN\b/i,YS2:/SCANIA/i,XLR:/DAF/i,YV2:/VOLVO/i,YV1:/VOLVO/i,YV3:/VOLVO/i,ZCF:/IVECO/i,ZCN:/IVECO/i,VNE:/IVECO/i,JLF:/FUSO|MITSUBISHI/i,
+    JL6:/FUSO|MITSUBISHI/i,TYB:/FUSO|MITSUBISHI/i,WF0:/FORD/i,NM0:/FORD/i,WV1:/VOLKSWAGEN|\bVW\b/i,WV2:/VOLKSWAGEN|\bVW\b/i,ZFA:/FIAT/i,JTF:/TOYOTA/i,SB1:/TOYOTA/i,
+    NLR:/ISUZU/i,JAA:/ISUZU/i,JAL:/ISUZU/i,VV1:/LECITRAILER/i,DHK:/DEVELON/i,DWG:/DEVELON/i};
+  function vinMarca(r){if(!r||!r.bastidor||!r.marca)return r;const b=String(r.bastidor),ws=Object.entries(WMI_MARCA).filter(([,m])=>m.test(r.marca)).map(([w])=>w),w0=b.slice(0,3);
+    if(b.length===17&&ws.length&&!ws.includes(w0)){const c=ws.filter(w=>[...w].filter((x,k)=>x!==w0[k]).length===1);if(c.length===1)r.bastidor=c[0]+b.slice(3)}return r}
   const cuantos=r=>Object.values(r).filter(v=>v!==null&&v!==undefined).length;
   // hoja de emisiones de CO2 (información para el cliente, Reglamento 2017/2400): a veces llega en lugar del COC.
   // Solo trae bastidor (1.1.1), categoría (1.1.2), MMTA (1.1.4) y modelo (1.1.7); va en alemán/inglés o en español
@@ -3734,7 +3744,7 @@ const CocLector=(()=>{
     r.indices_carga=ni.length?Array.from(ni,v=>v||null):null;
     return r;
   }
-  return {lineas,campos,leer,cuantos,esHojaCO2,hojaCO2,esFichaC,fichaC};
+  return {lineas,campos,leer,cuantos,vinMarca,esHojaCO2,hojaCO2,esFichaC,fichaC};
 })();
 if(typeof module!=='undefined')module.exports=CocLector;
 
@@ -4156,7 +4166,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
   }catch(e){}
 // «Pregúntale a Claude» quitado (lo pidió Daniel, 25 oct); queda la versión bajo el inicio
-{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 3 dic, 12:47';$('#homeNote').after(v);}
+{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 3 dic, 12:56';$('#homeNote').after(v);}
 // COC compartido desde otra app del móvil (Archivos, Outlook, WhatsApp…: «Compartir» → COP). El service worker lo deja en la
 // caché «cop-compartido» y abre la app con ?compartido=N; aquí se recoge y sigue igual que «Añadir COC» desde el inicio
 async function recibirCompartido(){
