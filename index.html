@@ -4166,7 +4166,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
   }catch(e){}
 // «Pregúntale a Claude» quitado (lo pidió Daniel, 25 oct); queda la versión bajo el inicio
-{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 3 dic, 12:56';$('#homeNote').after(v);}
+{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 11 dic, 11:27';$('#homeNote').after(v);}
 // COC compartido desde otra app del móvil (Archivos, Outlook, WhatsApp…: «Compartir» → COP). El service worker lo deja en la
 // caché «cop-compartido» y abre la app con ?compartido=N; aquí se recoge y sigue igual que «Añadir COC» desde el inicio
 async function recibirCompartido(){
@@ -7394,17 +7394,21 @@ const MaqPDF=(()=>{
   async function paginas(file){
     const lib=await pdfLib(),pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,out=[];
     for(let n=1;n<=pdf.numPages;n++){const pg=await pdf.getPage(n),tc=await pg.getTextContent();out.push({n,L:lineas(tc.items)})}
-    return out;
+    Object.defineProperty(out,'doc',{value:pdf});return out;
   }
+  // una hoja del PDF como imagen (el dibujo acotado del anexo 1b cuando las cotas van con letras)
+  async function dibujo(pdf,n){const pg=await pdf.getPage(n),v0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:Math.min(2.5,1100/v0.width)});
+    const c=document.createElement('canvas');c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+    await pg.render({canvasContext:x,viewport:vp}).promise;return c.toDataURL('image/jpeg',0.72)}
 
   // ---------- utilidades ----------
   const fIso=t=>{const m=/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/.exec(t||'');return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''};
-  const sinVer=t=>norm(String(t||'').replace(/\bVer\s+(anexos?|parte)\s+[\w.]+(\s+y\s+[\w.]+)?/gi,''));
+  const sinVer=t=>norm(String(t||'').replace(/^Seg[uú]n variante:?\s*/i,'').replace(/\bVer\s+(anexos?|parte|punto)\s+[\w.]+(\s+y\s+(parte\s+)?[\w.]+)?/gi,''));
   // contraseña de un dispositivo: «148R00 2a E9 1696» → E9 1696; «1a E9 01 23425» → E9 23425 (el 01 es la serie de enmiendas)
   function codigos(t){const out=[];for(const m of String(t||'').matchAll(/\bE\s?(\d{1,2})\s+((?:\d{2}\s+)?\d{3,7})\b/g)){const g=m[2].trim().split(/\s+/),n=g.length>1?g[g.length-1]:g[0];
     const c='E'+m[1]+' '+n;if(!out.includes(c))out.push(c)}return out}
   const empresa=ls=>{const o=[];for(const l of ls){if(o.length&&/^(N[º°o]\.?\s*\d|NO\.?\s*\d|C\/|Calle|Avda|Avenida|Pol[ií]gono|Ctra|Carretera|R[uú]a|Plaza|Camino|\d)/i.test(l))break;o.push(l);
-    if(/\b(LTD|LIMITED|S\.?\s?L\.?U?|S\.?\s?A\.?U?|GMBH|INC|S\.?P\.?A|S\.?R\.?L|B\.?V|AG|CORP|CO)\.?$/i.test(l))break}return norm(o.join(' '))};
+    if(/\b(LTD|LIMITED|S\.?\s?L\.?U?|S\.?\s?A\.?U?|GMBH|INC|S\.?P\.?A|S\.?R\.?L|B\.?V|N\.?\s?V|AG|CORP|CO)\.?$/i.test(l))break}return norm(o.join(' '))};
 
   // ---------- lo que depende de la variante: «Variante [?]A: 460/70 R24», «Variante/versión [?]B/?NX y [?]C/?NX: A6» ----------
   const patron=p=>new RegExp('^'+String(p).trim().split('[?]').map(s=>s.replace(/[.*+^${}()|[\]\\]/g,'\\$&').replace(/\?/g,'.')).join('.*')+'$','i');
@@ -7413,11 +7417,20 @@ const MaqPDF=(()=>{
       if(!sel.variante||!patron(v).test(sel.variante))continue;
       if(ver==null)return true;if(!sel.version)r=r||'quiza';else if(patron(ver).test(sel.version))return true}
     return r}
-  function valor(v,sel){
+  const TOK='[A-Z0-9?\\-]{3,}(?:\\/[A-Z0-9?\\-]+)?',SEP='\\s*(?:,|\\sy\\s|\\se\\s)\\s*';
+  const esVar=(t,vars)=>{t=String(t).trim();const[v]=t.split('/');return (v.match(/\?/g)||[]).length>=2||(vars||[]).some(x=>x.toUpperCase()===v.toUpperCase())};
+  const lista=s=>s.split(new RegExp(SEP,'i')).filter(Boolean);
+  function cond(l,vars){let m=/^Variantes?(?:\s*\/\s*versi[oó]n(?:es)?)?\s+(.+?):\s*(.*)$/i.exec(l);if(m)return {cond:m[1],val:m[2]};
+    m=new RegExp('^('+TOK+'(?:'+SEP+TOK+')*)\\s*:\\s*(.*)$','i').exec(l);if(m&&lista(m[1]).every(t=>esVar(t,vars)))return {cond:m[1],val:m[2]};return null}
+  const soloLista=(l,vars)=>{const m=new RegExp('^('+TOK+'(?:'+SEP+TOK+')*)\\s*,$','i').exec(l);return !!m&&lista(m[1]).every(t=>esVar(t,vars))};
+  function valor(v,sel,vars){
     if(!v||!v.length)return '';
-    const re=/^Variantes?(?:\s*\/\s*versi[oó]n(?:es)?)?\s+(.+?):\s*(.*)$/i,cl=[],gen=[];let ult=null;
-    for(const l of v){const m=re.exec(l);if(m){ult={cond:m[1],val:m[2]};cl.push(ult)}else if(ult&&(!ult.val||/[,\/]$/.test(ult.val)))ult.val=norm(ult.val+' '+l);else gen.push(l)}
-    if(!cl.length)return sinVer(v.join(' '));
+    const cl=[],gen=[];let ult=null,pend='';
+    for(let l of v){l=norm(String(l).replace(/^Seg[uú]n variante:?/i,''));if(!l)continue;if(pend){l=pend+' '+l;pend=''}
+      if(soloLista(l,vars)){pend=l;continue}
+      const m=cond(l,vars);if(m){ult={cond:m.cond,val:m.val};cl.push(ult);continue}
+      if(ult&&(!ult.val||/[,\/;]$/.test(ult.val)||/\b(de|del|la|el|los|las|y|o|e|en|con|sobre|a|al|por|para)$/i.test(ult.val)||/^[a-záéíóúñ(]/.test(l)))ult.val=norm(ult.val+' '+l);else gen.push(l)}
+    if(!cl.length)return sinVer(gen.join(' '));
     const si=cl.filter(c=>casa(c.cond,sel)===true);if(si.length)return sinVer(si[0].val);
     const q=[...new Set(cl.filter(c=>casa(c.cond,sel)==='quiza').map(c=>sinVer(c.val)))];return q.length===1?q[0]:'';
   }
@@ -7436,18 +7449,19 @@ const MaqPDF=(()=>{
   function analizar(pags){
     const L=pags.flatMap(p=>p.L.map(l=>Object.assign(l,{p:p.n})));
     const texto=L.map(l=>l.t).join('\n');
-    const M={v:1,contrasena:'',informe:'',fechaInf:'',puntos:{},vars:[],versiones:[],porVar:{},dims:{},masas:{},luces:{},otros:{},avisos:[]};
+    const M={v:2,contrasena:'',informe:'',fechaInf:'',puntos:{},vars:[],versiones:[],porVar:{},dims:{},masas:{},luces:{},otros:{},avisos:[]};
     let m;
     if((m=/\b([A-Z]{2,4}-\d{3,6}\*\d{2})\b/.exec(texto)))M.contrasena=m[1];
-    if((m=/N[uú]mero\s+(?:de\s+)?Informe\s+(?:del?\s+)?Servicio\s+T[eé]cnico:?\s*\|?\s*([\w\-\/]{8,})/i.exec(texto))||(m=/INFORME\s+N[ºo°]:?\s*\|?\s*([\w\-\/]{8,})/i.exec(texto)))M.informe=m[1];
-    if((m=/Fecha de la comunicaci[oó]n[^:\n]*:\s*\|?\s*(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4})/i.exec(texto))||(m=/fecha de emisi[oó]n del informe:[^\n]*?(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4})/i.exec(texto)))M.fechaInf=fIso(m[1]);
+    if((m=/INFORME\s+N[ºo°]\.?:?\s*\|?\s*(\d[\w\-\/]{7,}(?:\s+Ext\.?\s*\d+)?)/i.exec(texto))||(m=/N[uú]mero\s+(?:de\s+)?Informe\s+(?:del?\s+)?Servicio\s+T[eé]cnico:?\s*\|?\s*([\w\-\/]{8,}|[A-Z]{2,5}\s+[\w\-\/]{5,})/i.exec(texto)))M.informe=norm(m[1]);
+    if((m=/fecha de emisi[oó]n del informe:[^\n]*?(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4})/i.exec(texto))||(m=/Fecha de la comunicaci[oó]n[^:\n]*:\s*\|?\s*(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4})/i.exec(texto)))M.fechaInf=fIso(m[1]);
 
     // ficha de características: puntos numerados (número a la izquierda, valor en su columna)
     const i0=L.findIndex(l=>/^0\.1\s*(\|\s*)?Marca\b/i.test(l.t));
     if(i0>=0){
       let i1=L.findIndex((l,i)=>i>i0&&/^(LISTADO DE ANEXOS|Anexo\s+0(\.|\b))/i.test(l.t));if(i1<0)i1=L.length;
       const izq=Math.min(...L.slice(i0,i1).map(l=>l.a[0].x));
-      const esPunto=l=>l.a[0].x<izq+12&&/^\d+(\.\d+)*\.?$/.test(norm(l.a[0].s))?norm(l.a[0].s).replace(/\.$/,''):null;
+      const numDe=l=>{let s='',fin=null;for(const a of l.a){const t=a.s.trim();if(!/^[\d.]+$/.test(t)||(fin!=null&&a.x-fin>l.h*0.5))break;s+=t;fin=a.x+a.w}return s};
+      const esPunto=l=>{const s=numDe(l);return l.a[0].x<izq+12&&/^\d+(\.\d+)*\.?$/.test(s)?s.replace(/\.$/,''):null};
       // dónde empieza el valor: en la línea del punto, tras el mayor hueco; si no, la columna más repetida de la hoja
       const vxL=l=>{let b=null,bg=8;for(let k=1;k<l.a.length;k++){const a=l.a[k],g=a.x-(l.a[k-1].x+l.a[k-1].w);if(g>bg&&a.x>150){b=a.x;bg=g}}return b};
       const colV={};for(let i=i0;i<i1;i++){const l=L[i];if(!esPunto(l))continue;const x=vxL(l);if(x!=null){const k=Math.round(x/4)*4;(colV[l.p]=colV[l.p]||{})[k]=(colV[l.p][k]||0)+1}}
@@ -7465,7 +7479,8 @@ const MaqPDF=(()=>{
       if(f&&f.replace(/[\s.,]/g,'').toUpperCase()!==M.fabricante.replace(/[\s.,]/g,'').toUpperCase())M.avisos.push(`La resolución pone de fabricante «${f}» y la ficha «${M.fabricante}». He puesto el de la ficha.`)}
 
     // parte IV: tipo / variante / versión / denominación comercial
-    const cIV=L.map((l,i)=>i).filter(i=>/VARIANTE/i.test(L[i].t)&&/VERSI[OÓ]N/i.test(L[i].t)&&/DENOMINACI/i.test(L[i].t)),hIV=cIV.length?(cIV.find(i=>i>i0)??cIV[0]):-1;
+    const cabIV=l=>{const t=trozos(l).map(c=>c.s);return t.some(s=>/^VARIANTES?$/i.test(s))&&t.some(s=>/^VERSI(Ó|O)N(ES)?$/i.test(s))&&t.some(s=>/DENOMINACI/i.test(s))};
+    const cIV=L.map((l,i)=>i).filter(i=>cabIV(L[i])),hIV=cIV.length?(cIV.find(i=>i>i0)??cIV[0]):-1;
     if(hIV>=0){
       const p=L[hIV].p,cols=columnas([L[hIV]]),col=re=>cols.find(k=>re.test(k.s));
       const cV=col(/^VARIANTE/i),cR=col(/^VERSI/i),cD=col(/DENOMINACI/i),todas=/todas las combinaciones de versiones/i.test(L.filter(l=>l.p===p).map(l=>l.t).join(' '));
@@ -7474,6 +7489,7 @@ const MaqPDF=(()=>{
         if((k===cV||k===cR)&&/\s/.test(norm(c.s)))continue;
         if(k===cV)vs.push({s,y:c.y});else if(k===cR)rs.push({s,y:c.y});else if(k===cD)ds.push({s:norm(c.s),y:c.y})}
       for(const v of vs){M.vars.push(v.s);M.porVar[v.s]={dens:[],versiones:[]}}
+      if(rs.length&&rs.every(r=>/^-+$/.test(r.s)))rs.splice(0,rs.length,...vs.map(v=>({s:'---',y:v.y}))); // «---» en una celda que abarca todas las variantes
       const cerY=(arr,y)=>arr.reduce((b,o)=>!b||Math.abs(o.y-y)<Math.abs(b.y-y)?o:b,null);
       for(const d of ds){const v=cerY(vs,d.y);if(v)M.porVar[v.s].dens.push(d.s)}
       for(const r of rs){if(!M.versiones.includes(r.s))M.versiones.push(r.s);
@@ -7490,12 +7506,14 @@ const MaqPDF=(()=>{
       const grupos=[];for(const f of filas){const g=grupos[grupos.length-1];if(g&&g[g.length-1].y-f.y<f.h*6)g.push(f);else grupos.push([f])}
       for(const g of grupos){
         const ejes=Lp.filter(l=>/^Eje\s*\d/i.test(l.t)&&l.y<g[0].y+g[0].h*2.5&&l.y>g[g.length-1].y-g[0].h*2.5);
-        const top=Math.max(g[0].y,...ejes.map(l=>l.y)),cab=Lp.filter(l=>l.y>top+1&&l.y<top+g[0].h*4.5);
-        if(!cab.length)continue;const cols=columnas(cab),nom=k=>k.s;
-        const tipoT=cols.some(k=>/longitud|altura|anchura/i.test(nom(k)))?'dims':cols.some(k=>/tara|mmta|mma\b/i.test(nom(k)))?'masas':null;if(!tipoT)continue;
+        const top=Math.max(g[0].y,...ejes.map(l=>l.y)),cab=Lp.filter(l=>l.y>top+1&&l.y<top+g[0].h*4.5&&!/^(TABLA|ANEXO|NOTA)\b/i.test(l.t));
+        if(!cab.length)continue;const cols=columnas(cab),nom=k=>k.s,letras=cols.filter(k=>/^[A-Z]$/.test(k.s.trim()));
+        const tipoT=cols.some(k=>/longitud|altura|anchura/i.test(nom(k)))?'dims':letras.length>=3?'letras':cols.some(k=>/tara|mmta|mma\b/i.test(nom(k)))?'masas':null;if(!tipoT)continue;
+        if(tipoT==="letras"){M.letras=letras.map(k=>k.s.trim());if(!M.dimsPag)M.dimsPag=p}
         for(const f of g){const v=M.vars.find(v=>tiene(f,v)),o={};
           for(const c of trozos(f)){const s=c.s.replace(/\s/g,'');if(M.vars.includes(s))continue;const k=cerca(cols,c);if(!/\d/.test(c.s))continue;o[nom(k)]=rango(c.s)}
-          if(tipoT==='dims'){const q=re=>{const k=Object.keys(o).find(n=>re.test(n));return k?o[k]:''};
+          if(tipoT==='letras'){const d={};for(const k in o){const n=k.trim();if(/^[A-Z]$/.test(n))d[n]=o[k];else if(/delant/i.test(n))d.volDel=o[k]}M.dims[v]=d}
+          else if(tipoT==='dims'){const q=re=>{const k=Object.keys(o).find(n=>re.test(n));return k?o[k]:''};
             M.dims[v]={dist:q(/dist|batalla/i),vias:q(/v[ií]as/i),volTras:q(/tras/i),volDel:q(/delant/i),long:q(/longitud/i),alto:q(/altura/i),ancho:q(/anchura/i)}}
           else{const q=re=>{const k=Object.keys(o).find(n=>re.test(n));return k?o[k]:''},ej={};
             for(const e of ejes.filter(e=>{const fy=g.reduce((b,x)=>Math.abs(x.y-e.y)<Math.abs(b.y-e.y)?x:b,g[0]);return fy===f}))
@@ -7532,25 +7550,38 @@ const MaqPDF=(()=>{
       if(ficha.length&&extra.length)M.avisos.push(`El acta del INTA trae ${extra.join(', ')} en las luces, que no está en el anexo 9.1 de la ficha. He puesto las de la ficha.`);
       if(!ficha.length&&inta.length)M.avisos.push('No encuentro el anexo 9.1 de la ficha: las contraseñas de las luces no se rellenan.')}
 
-    // parte V: actos reglamentarios (avisador, retrovisores, vidrios, enganches)
-    const h5=L.findIndex(l=>/Asunto/i.test(l.t)&&/Contrase/i.test(l.t));
+    // parte V: actos reglamentarios (avisador, retrovisores, vidrios, enganches). Columnas por la cabecera; cada celda puede tener varias líneas
+    // («Componente (UTI): E1 20024 / E3 56937 … Instalación: Ver informe»), y su número de fila va a media altura de la celda
+    const c5=L.map((l,i)=>i).filter(i=>/Asunto/i.test(L[i].t)&&/(Contrase|homologaci)/i.test(L[i].t)),h5=c5.length?(c5.find(i=>i>i0)??c5[0]):-1; // la de la ficha (parte V), no la del acta
     if(h5>=0){
-      const p=L[h5].p,Lp=L.filter(l=>l.p===p),cab=Lp.filter(l=>Math.abs(l.y-L[h5].y)<L[h5].h*1.8),t=cab.flatMap(trozos).sort((a,b)=>a.x0-b.x0);
-      const tA=t.find(c=>/^Asunto/i.test(c.s)),tC=t.find(c=>/Contrase/i.test(c.s));
-      if(tA&&tC){const ax0=tA.x0-25,ax1=(t.find(c=>c.x0>tA.x1+2)||{x0:tA.x1+60}).x0-3,cx0=tC.x0-25,cx1=(t.find(c=>c.x0>tC.x1+2)||{x0:1e9}).x0-2;
-        const cuerpo=Lp.filter(l=>l.y<Math.min(...cab.map(c=>c.y))-1),filas=[];
-        for(const l of cuerpo)for(const c of trozos(l))if(c.x1<ax0+5&&/^\d{1,2}$/.test(c.s.replace(/\s/g,'')))filas.push({n:+c.s.replace(/\s/g,''),y:l.y});
-        filas.sort((a,b)=>b.y-a.y);
-        filas.forEach((f,i)=>{const sup=i?(filas[i-1].y+f.y)/2:f.y+30,inf=filas[i+1]?(filas[i+1].y+f.y)/2:f.y-40;
-          const en=(x0,x1)=>cuerpo.filter(l=>l.y<=sup&&l.y>inf).map(l=>trozos(l).filter(c=>c.x0>=x0&&c.x1<=x1+20&&c.x0<x1).map(c=>c.s).join(' ')).filter(Boolean).join(' ');
-          f.asunto=norm(en(ax0,ax1));f.c=norm(en(cx0,cx1).replace(/Componente\s*\(UTI\):?/gi,'').replace(/Ver informe n[ºo°]?:?/gi,''))});
-        for(const f of filas){const a=f.asunto,c=f.c;
-          if(/avisador/i.test(a))M.otros['11.1.1']=c;
-          else if(/retrovisor/i.test(a)){const k=codigos(c);if(k.length)M.otros['12.3.1']=k.join(' / ');const cl=/Clase\s+([IVX]+)/i.exec(c);if(cl)M.otros.clase=cl[1]}
-          else if(/parabrisas|vidrio/i.test(a)){const pb=/Parabrisas:?\s*(.*?)\s*(?:Otros vidrios|$)/i.exec(c),ov=/Otros vidrios:?\s*(.*)$/i.exec(c);
-            if(pb&&pb[1])M.otros['14.1.1']=pb[1];else if(c&&!ov)M.otros['14.1.1']=c;if(ov&&ov[1])M.otros['14.2.1']=ov[1]}
+      const p=L[h5].p,Lp=L.filter(l=>l.p===p),cab=Lp.filter(l=>Math.abs(l.y-L[h5].y)<L[h5].h*1.8),cols=columnas(cab);
+      const kN=cols[0],kA=cols.find(k=>/^Asunto/i.test(k.s)),kC=cols.find(k=>/Contrase|N[uú]mero de homolog/i.test(k.s))||cols.find(k=>/homologaci/i.test(k.s)&&k!==kA);
+      if(kA&&kC){
+        const lim=k=>{const i=cols.indexOf(k);return [i?(cols[i-1].x1+k.x0)/2:-1e9,i<cols.length-1?(k.x1+cols[i+1].x0)/2:1e9]};
+        const [a0,a1]=lim(kA),[c0,c1]=lim(kC),nx=kN===kA?a0:lim(kN)[1];
+        const cuerpo=Lp.filter(l=>l.y<Math.min(...cab.map(c=>c.y))-1&&!/firmado|validarlo|p[aá]gina \d+ de/i.test(l.t));
+        const filas=[];for(const l of cuerpo)for(const c of trozos(l))if(c.c<Math.max(nx,a0+4)&&/^\d{1,2}$/.test(c.s.replace(/\s/g,'')))filas.push({n:+c.s.replace(/\s/g,''),y:l.y,as:[],cs:[]});
+        filas.sort((x,y)=>y.y-x.y);
+        const cerF=y=>filas.reduce((b,f)=>!b||Math.abs(f.y-y)<Math.abs(b.y-y)?f:b,null);
+        // columna de contraseñas: tramos cortados en «Componente (UTI)», tras «Ver informe» y en los huecos grandes; cada tramo a su fila
+        const cl=[];for(const l of cuerpo){const s=trozos(l).filter(c=>c.c>=c0&&c.c<c1).map(c=>c.s).join(' ');if(s)cl.push({s:norm(s),y:l.y,h:l.h})}
+        const tramos=[];let t=null;
+        for(const x of cl){if(!t||/^Componente/i.test(x.s)||t.fin||t.l[t.l.length-1].y-x.y>x.h*1.75){t={l:[]};tramos.push(t)}t.l.push(x);if(/^Ver (informe|anexo)/i.test(x.s))t.fin=1}
+        for(const tr of tramos){const y0=tr.l[0].y+tr.l[0].h/2,y1=tr.l[tr.l.length-1].y-tr.l[0].h/2,dentro=filas.filter(f=>f.y<=y0&&f.y>=y1);
+          if(dentro.length<2){(dentro[0]||cerF((y0+y1)/2)).cs.push(...tr.l);continue}
+          // varias filas en un tramo: cada celda va centrada en su número, así que acaba tan abajo de él como empieza arriba
+          let resto=tr.l.slice();dentro.sort((x,y)=>y.y-x.y).forEach((f,i)=>{if(!resto.length)return;const top=resto[0].y,fin=i===dentro.length-1?-1e9:f.y-(top-f.y)-resto[0].h*0.6;
+            const mio=resto.filter(x=>x.y>=fin);f.cs.push(...mio);resto=resto.filter(x=>x.y<fin)})}
+        for(const l of cuerpo){const s=trozos(l).filter(c=>c.c>=a0&&c.c<a1).map(c=>c.s).join(' ');const f=s&&cerF(l.y);if(f)f.as.push(s)}
+        const limpia=t=>norm(String(t).replace(/Componente\s*\(UTI\):?/gi,'').replace(/Instalaci[oó]n:?/gi,'').replace(/Ver informe n?[.ºo°]*:?/gi,'').replace(/\bE\s+(\d)/g,'E$1').replace(/\s*-\s*(?=\d{4,})/g,'-'));
+        for(const f of filas){const a=norm(f.as.join(' ')),ls=f.cs.map(x=>x.s),jn=ls.map(limpia).filter(Boolean),c=jn.join(' / ');
+          if(/avisador/i.test(a)){if(c)M.otros['11.1.1']=c}
+          else if(/retrovisor/i.test(a)){const cl2=/Clase\s+([IVX]+)/i.exec(ls.join(' '));if(cl2)M.otros.clase=cl2[1];const r=jn.map(x=>x.replace(/^Clase\s+[IVX]+:?\s*/i,'')).filter(Boolean);if(r.length)M.otros['12.3.1']=r.join(' / ')}
+          else if(/parabrisas|vidrio/i.test(a)){let modo='pb';const pb=[],ov=[];
+            for(const x of jn){let y=x;if(/^Parabrisas:?/i.test(y)){modo='pb';y=y.replace(/^Parabrisas:?\s*/i,'')}if(/^Otros vidrios:?/i.test(y)){modo='ov';y=y.replace(/^Otros vidrios:?\s*/i,'')}if(y)(modo==='pb'?pb:ov).push(y)}
+            if(pb.length)M.otros['14.1.1']=pb.join(' / ');if(ov.length)M.otros['14.2.1']=ov.join(' / ')}
           else if(/enganche|acoplamiento/i.test(a))M.otros['13.1.1']=/no procede/i.test(c+' '+a)||!c?'No procede':c;
-          else if(/contaminaci|emisiones/i.test(a)&&c)M.otros.motor=c.replace(/\s*\(Fase[^)]*\)/i,m=>m)}
+          else if(/contaminaci|emisiones/i.test(a)&&c)M.otros.motor=c.replace(/\s*\/\s*(\(Fase)/i,' $1')}
       }
     }
     return M;
@@ -7581,13 +7612,22 @@ const MaqPDF=(()=>{
   // copia: lo que Daniel no mide y va igual en MEDICIÓN (su regla del 30 oct)
   const COPIA=['0.1','0.2','0.3','0.5','0.9','0.10','0.11','0.12','4.1','4.2','4.3','4.4','5.7','5.8','5.9','5.10','6.1','6.2','7.1','7.2','7.4','7.5','7.6','13.1'];
   function resolver(M,sel){
-    const h={},x={},c={},V=n=>valor(M.puntos[n],sel),num1=t=>{const m=/\d+/.exec(t||'');return m?m[0]:''};
+    const h={},x={},c={},V=n=>valor(M.puntos[n],sel,M.vars),num1=t=>{const m=/\d+/.exec(t||'');return m?m[0]:''};
     const pon=(k,v)=>{v=norm(v);if(v&&!/^(ver\b|--+$|-$)/i.test(v))h[k]=v};
     pon('0.1.1',M.fabricante);pon('0.2.1',M.contrasena);pon('0.3.1',M.marca);pon('0.5.1',M.tipo);
     pon('0.9.1',V('0.3'));pon('0.10.1',V('0.3.1'));pon('0.11.1',V('0.6.1'));pon('0.12.1',V('0.6.2'));
-    pon('4.1.1',num1(V('1.1')));pon('4.2.1',num1(V('1.2')));pon('4.3.1',V('1.3'));pon('4.4.1',num1(V('5.1.1')));
+    // «4 ruedas» → 4; con cadenas va el texto («2 bandas de caucho…», «No procede»)
+    const cuenta=t=>{const m=/^(\d+)\s+(ejes?|ruedas?|neum[aá]ticos?)\b/i.exec(norm(t));return m?m[1]:/^\d+$/.test(norm(t))?norm(t):t};
+    pon('4.1.1',cuenta(V('1.1')));pon('4.2.1',cuenta(V('1.2').replace(/\s*No procede$/i,'')));pon('4.3.1',V('1.3'));pon('4.4.1',cuenta(V('5.1.1')));
     pon('4.5.1',V('5.2'));pon('4.6.1',[V('5.4'),V('5.3')].filter(Boolean).join(' - '));
-    const d=M.dims[sel.variante]||{},ms=M.masas[sel.variante]||{};
+    // cotas del anexo 1b: con su nombre, o con letras del dibujo (A, B, C…) que dice Daniel qué son (si no, las que supone la app)
+    let d=M.dims[sel.variante]||{};if(M.letras&&M.letras.length){const map=sel.letras||letrasGuess(M),o={volDel:d.volDel};for(const l in map)if(map[l]&&d[l]!=null&&!o[map[l]])o[map[l]]=d[l];d=o}
+    // masas: tabla del anexo 2 o, si no, los puntos 2.2 a 2.5.1 de la ficha («Según variante: ???????????61?: 5650 – 5875»)
+    const ms=Object.assign({},M.masas[sel.variante]||{}),vp=n=>{const t=rango(V(n));return /\d/.test(t)?t:''},ejesDe=t=>t?t.split(/\s*\/\s*/).map(rango):[];
+    if(!ms.tara)ms.tara=vp('2.2');if(!ms.mmta)ms.mmta=vp('2.4');if(!ms.mmtaEjes||!ms.mmtaEjes.length)ms.mmtaEjes=ejesDe(vp('2.4.1'));
+    if(!ms.mma)ms.mma=vp('2.5');if(!ms.mmaEjes||!ms.mmaEjes.length)ms.mmaEjes=ejesDe(vp('2.5.1'));
+    if(!ms.mom){const t=V('2.3'),k=/Tara\s*\+\s*(\d+)/i.exec(t);ms.mom=k&&ms.tara?ms.tara.replace(/\d+/g,n=>+n+ +k[1]):/^\d[\d\s–—-]*$/.test(t)?rango(t):''}
+    for(const [k,n] of [['dist','2.1.1'],['vias','2.1.2'],['long','2.1.3'],['ancho','2.1.4'],['alto','2.1.5'],['volTras','2.1.7']])if(!d[k])d[k]=vp(n);
     pon('5.1.1',d.dist);const vi=String(d.vias||'').split(/\s*\/\s*/);if(vi[0]){pon('5.2.1#1',vi[0]);pon('5.2.1#2',vi[1]||vi[0])}
     pon('5.3.1',d.volTras);pon('5.4.1',d.long);pon('5.5.1',d.alto);pon('5.6.1',d.ancho);
     pon('5.7.1',ms.mmta);pon('5.9.1',ms.mma||ms.mmta);
@@ -7596,7 +7636,8 @@ const MaqPDF=(()=>{
     pon('5.11.1',ms.tara);pon('5.12.1',ms.mom);
     pon('6.1.1',V('7.1.1')||V('7.1'));pon('6.2.1',V('7.3'));
     pon('7.1.1',V('3.1').split(/\s+\/\s+/)[0]);pon('7.2.1',V('3.2'));pon('7.3.1',V('3.6.1')||M.otros.motor);pon('7.4.1',V('3.4'));
-    const ci=/([\d.,]+)\s*cm\s?3?\b/i.exec(V('3.5'));pon('7.5.1',ci?ci[1]+' cm3':V('3.5'));
+    const c35=V('3.5'),ci=/([\d.,]+)\s*cm\s?3?\b/i.exec(c35),c3=/^[\d.,]+\s*\/\s*[\d.,]+\s*\/\s*([\d.,]+)$/.exec(c35); // «98 / 110 / 3319» = diámetro / carrera / cilindrada
+    pon('7.5.1',ci?ci[1]+' cm3':c3?c3[1]+' cm3':c35);
     pon('7.6.1',V('3.6').replace(/,?\s*(con\s+)?ajuste de serie.*$/i,''));
     for(const r in M.luces)pon(r+'.2',M.luces[r].join(' / '));
     for(const k of ['11.1.1','12.3.1','13.1.1','14.1.1','14.2.1'])pon(k,M.otros[k]);
@@ -7611,10 +7652,17 @@ const MaqPDF=(()=>{
     if(M.informe)ext['fre.inf']=M.informe;if(M.fechaInf)ext['fre.fecha']=M.fechaInf;
     return {h,m,c,ext};
   }
+  // qué es cada letra del dibujo: la cota mayor es la longitud y la menor el voladizo trasero; el resto, en orden, entre ejes, altura, anchura y vía (como en el de Hyundai)
+  const COTAS=[['dist','Distancia entre ejes'],['vias','Vía'],['volTras','Voladizo trasero'],['long','Longitud total'],['alto','Altura total'],['ancho','Anchura total']];
+  function letrasGuess(M){const ls=M.letras||[],med={};
+    for(const l of ls){const xs=Object.values(M.dims).map(d=>{const n=String(d[l]||'').match(/\d+/g);return n?n.map(Number).reduce((a,b)=>a+b)/n.length:null}).filter(x=>x!=null).sort((a,b)=>a-b);med[l]=xs.length?xs[xs.length>>1]:null}
+    const ok=ls.filter(l=>med[l]!=null),map={};if(!ok.length)return map;
+    const lg=ok.reduce((a,b)=>med[b]>med[a]?b:a);map[lg]='long';const vt=ok.filter(l=>l!==lg).reduce((a,b)=>a==null||med[b]<med[a]?b:a,null);if(vt&&med[vt]<1500)map[vt]='volTras';
+    const resto=['dist','alto','ancho','vias'];for(const l of ok)if(!map[l]&&resto.length)map[l]=resto.shift();return map}
   // denominaciones, variantes y versiones para la ventana
   function opciones(M){const dens=[];for(const v of M.vars)for(const d of M.porVar[v].dens)if(!dens.includes(d))dens.push(d);
     return {dens,varsDe:d=>M.vars.filter(v=>!d||M.porVar[v].dens.includes(d)),versDe:v=>v&&M.porVar[v]&&M.porVar[v].versiones.length?M.porVar[v].versiones:M.versiones}}
-  return {lineas,paginas,analizar,resolver,opciones,valor,codigos,COPIA};
+  return {lineas,paginas,dibujo,analizar,resolver,opciones,valor,codigos,letrasGuess,COTAS,COPIA};
 })();
 if(typeof module!=='undefined')module.exports=MaqPDF;
 
@@ -7693,8 +7741,8 @@ const Maquinas=(()=>{
       {t:'cota',l:'Altura del borde superior',lim:'< 4000',m:'10.8.2',c:'10.8.3',n:2},{t:'cota',l:'Ángulo de visibilidad izquierda',lim:'> 30º',m:'10.9.2',c:'10.9.3',n:2},
       {t:'cota',l:'Ángulo de visibilidad derecha',lim:'> 30º',m:'10.10.2',c:'10.10.3',n:2},{t:'cota',l:'Ángulo de visibilidad superior',lim:'> 15º',m:'10.11.2',c:'10.11.3',n:2},
       {t:'cota',l:'Ángulo de visibilidad inferior',lim:'> 15º',m:'10.12.2',c:'10.12.3',n:2}],notas:NOTAS_PLACA},
-    {id:'otr',tit:'Avisador, retrovisores, enganches y vidrios',f:[{t:'gr',l:'Avisador acústico'},hm(11,1,'Contraseña de homologación',3),{t:'gr',l:'Retrovisores'},hm(12,1,'Número',3),hm(12,2,'Clase',3),hm(12,3,'Contraseña de homologación',3),
-      {t:'gr',l:'Enganches mecánicos'},hm(13,1,'Contraseña de homologación',3),{t:'gr',l:'Parabrisas y otros vidrios'},hm(14,1,'Contraseña de homologación del parabrisas',3),hm(14,2,'Contraseña de homologación de otros vidrios instalados',3)]},
+    {id:'otr',tit:'Avisador, retrovisores, enganches y vidrios',f:[{t:'gr',l:'Avisador acústico'},hm(11,1,'Contraseña de homologación',3,{lista:1}),{t:'gr',l:'Retrovisores'},hm(12,1,'Número',3),hm(12,2,'Clase',3),hm(12,3,'Contraseña de homologación',3,{lista:1}),
+      {t:'gr',l:'Enganches mecánicos'},hm(13,1,'Contraseña de homologación',3,{lista:1}),{t:'gr',l:'Parabrisas y otros vidrios'},hm(14,1,'Contraseña de homologación del parabrisas',3,{lista:1}),hm(14,2,'Contraseña de homologación de otros vidrios instalados',3,{lista:1})]},
     {id:'pmr',tit:'Placa y marcado reglamentario',f:[{t:'cota',l:'Instala placa de fabricante',lim:'Metálica / Adhesiva',texto:1,m:'15.1.2',c:'15.1.3',n:2},
       {t:'snm',l:'¿Incluye contraseña homologación?',s:'15.2.2',c:'15.2.3'},{t:'snm',l:'¿Incluye las masas?',s:'15.3.2',c:'15.3.3'},{t:'snm',l:'¿Incluye el fabricante?',s:'15.4.2',c:'15.4.3'},
       {t:'cota',l:'Altura de los caracteres',lim:'> 4 mm',m:'15.5.2',c:'15.5.3',n:2},{t:'snm',l:'Número de identificación grabado',s:'15.6.2',c:'15.6.3'},
@@ -7720,6 +7768,8 @@ const Maquinas=(()=>{
   const llano=t=>norm(t).replace(/\s*\((fase|stage)[^)]*\)\s*$/i,'').toUpperCase().replace(/\s/g,'');
   const comodin=(h,m)=>new RegExp('^'+llano(h).split(/\?+/).map(x=>x.replace(/[.*+^${}()|[\]\\\/]/g,'\\$&')).join('.+?')+'$').test(llano(m));
   const igual=(a,b)=>norm(a).toUpperCase().replace(/\s/g,'')===norm(b).toUpperCase().replace(/\s/g,'');
+  // la homologación da varias contraseñas posibles («E1 20024 / E3 56937 / …»): vale si todas las que lleva la máquina están entre ellas
+  const enLista=(h,m)=>{const z=x=>x.toUpperCase().replace(/\s/g,''),op=norm(h).split(/\s+\/\s+/).map(z),ms=norm(m).split(/\s+\/\s+|\s*;\s*/).map(z).filter(Boolean);return op.length>1&&ms.length>0&&ms.every(x=>op.includes(x))};
   // devuelve {auto:0|null, mal:'texto'}
   function estado(P,it){
     const v=P.v;
@@ -7728,7 +7778,7 @@ const Maquinas=(()=>{
       const pares=H.map((h,i)=>[h,M[i]]).filter(([h,m])=>norm(h)||norm(m));
       if(!pares.length||pares.some(([h,m])=>!norm(h)||!norm(m)))return {};
       if(pares.some(([h,m])=>/\?/.test(m)||/^¿\?$/.test(norm(h))))return {mal:'Dato pendiente (¿?)'};
-      const ok=pares.every(([h,m])=>{if(igual(h,m))return true;if(/\?/.test(h))return comodin(h,m);const r=/^\s*(\d+)\s*[-–]\s*(\d+)\s*$/.exec(h),n=num(m);return !!r&&n.length===1&&n[0]>=+r[1]&&n[0]<=+r[2]});
+      const ok=pares.every(([h,m])=>{if(igual(h,m))return true;if(it.lista&&enLista(h,m))return true;if(/\?/.test(h))return comodin(h,m);const r=/^\s*(\d+)\s*[-–]\s*(\d+)\s*$/.exec(h),n=num(m);return !!r&&n.length===1&&n[0]>=+r[1]&&n[0]<=+r[2]});
       return ok?{auto:0}:{mal:'No coincide con la homologación'};
     }
     if(it.t==='cota'||it.t==='ang'){
@@ -7935,7 +7985,15 @@ button.tile.maq{grid-column:1/-1;flex-direction:row;align-items:center;min-heigh
 #maquinas .todos{justify-self:start;padding:8px 12px;border-radius:10px;font-size:13px;font-weight:600;margin:4px 0}
 #maquinas details.nts{font-size:12px;color:var(--muted);margin-top:8px}#maquinas details.nts ol{padding-left:22px;margin:6px 0 0;line-height:1.4}
 #maquinas .gen{width:100%;justify-content:center;padding:15px;border-radius:14px;font-size:17px;font-weight:700}
-#maquinas .lab{font-size:13px;font-weight:600;color:var(--muted)}`;
+#maquinas .lab{font-size:13px;font-weight:600;color:var(--muted)}
+#maquinas .mvar{display:grid;gap:10px;background:var(--bg);border:1.5px solid var(--accent);border-radius:12px;padding:12px;margin:2px 0 8px}
+#maquinas .mvar>.l{font-weight:700;font-size:15px}#maquinas .mvar>.l small{display:block;font-weight:400;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.4}
+#maquinas .mvar .ins.v3{grid-template-columns:1fr}@media (min-width:640px){#maquinas .mvar .ins.v3{grid-template-columns:1fr 1fr 1fr}}
+#maquinas .mvar>button{justify-self:start;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700}
+#maquinas .mvar .nota{margin:0}
+.mtoast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:80;background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:12px;font-size:14px;line-height:1.35;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;box-shadow:0 6px 22px rgba(0,0,0,.28)}
+#dlg .mdib{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:10px;background:#fff;margin:8px 0 4px;cursor:zoom-in}
+#dlg .mdib img{display:block;width:100%}#dlg .mdib.zoom{cursor:zoom-out}#dlg .mdib.zoom img{width:260%;max-width:none}`;
   document.head.appendChild(st);
   const tiles=document.querySelector('#homeMain .tiles');
   tiles.insertAdjacentHTML('beforeend',`<button type="button" class="tile maq" id="tMaq"><span class="ic">${ICO}</span><span><b>COP máquinas</b><span class="d">Plantilla de máquinas (PRC-08.02 MAA): sale el Word relleno</span></span></button>`);
@@ -8005,6 +8063,7 @@ ${P.v.nc==='si'?`<div class="ins uno"><label>Nº de no conformidad${inp('nc.num'
   function cuenta(s){const c=contables(s),n=c.filter(it=>lleno(P,it)).length,m=c.filter(it=>it.c&&estado(P,it).mal&&P.c[it.c]==null).length;
     return `<span class="sc${m?' mal':''}">${m?m+' por revisar · ':''}${n}/${c.length}</span>`}
   const cuerpo=s=>(s.id==='ide'?'<p class="nota">Un «Sí» con raya discontinua se marca solo porque la medición coincide con la homologación o está dentro del límite. Tócalo para fijarlo tú. El botón «=» copia la homologación en la medición.</p>':'')
+    +(s.id==='mas'?cajaVar():'')
     +(s.todos?`<button type="button" class="todos" data-mtodos="${s.id}">Marcar todos «Sí»</button>`:'')+(s.angulos?`<button type="button" class="todos" data-mang>Todos los ángulos cumplen</button>`:'')
     +s.f.map(itemH).join('')+(s.notas?`<details class="nts"><summary>Notas de la plantilla (${s.notas.length})</summary><ol>${s.notas.map(n=>`<li>${esc(n)}</li>`).join('')}</ol></details>`:'');
   function pintar(){
@@ -8015,7 +8074,16 @@ ${P.v.nc==='si'?`<div class="ins uno"><label>Nº de no conformidad${inp('nc.num'
 ${SEC.map(s=>`<details class="msec" data-sec="${s.id}"${(P.abiertas||[]).includes(s.id)?' open':''}><summary><span class="sn">${s.n}</span><span class="st">${esc(s.tit)}</span>${s.id==='fin'?'':cuenta(s)}</summary><div class="sb">${cuerpo(s)}</div></details>`).join('')}
 <button type="button" class="primary gen" data-mcrear>Crear Word</button>`;
     enlazar();
+    // el PDF guardado en el móvil se carga aparte: luego se dibuja el recuadro de la variante
+    if(P.hom&&!(HOM&&HOM.id===P.hom.id)){const p=P;homDe().then(()=>{const d=P===p&&box.querySelector('details[data-sec="mas"]');if(d)repintarSec(d)})}
   }
+  function repintar(){ // todo otra vez, sin perder el sitio ni la casilla en la que estás
+    const y=window.scrollY,a=document.activeElement,ak=a&&a.dataset&&a.dataset.mk;pintar();window.scrollTo(0,y);
+    if(ak){const i=box.querySelector(`[data-mk="${CSS.escape(ak)}"]`);if(i)try{i.focus({preventScroll:true})}catch(e){}}
+  }
+  let TT=0;
+  function toast(t){let e=document.querySelector('.mtoast');if(!e){e=document.createElement('div');e.className='mtoast';e.setAttribute('role','status');document.body.appendChild(e)}
+    e.textContent=t;e.hidden=false;clearTimeout(TT);TT=setTimeout(()=>{e.hidden=true},5000)}
   function repintarSec(el){ // vuelve a dibujar solo el apartado (sin perder el sitio)
     const d=el.closest('details.msec');if(!d)return;const y=window.scrollY,a=document.activeElement,ak=a&&a.dataset&&a.dataset.mk,pos=a&&a.selectionStart;
     const s=SEC.find(x=>x.id===d.dataset.sec);
@@ -8032,7 +8100,10 @@ ${SEC.map(s=>`<details class="msec" data-sec="${s.id}"${(P.abiertas||[]).include
     for(const i of root.querySelectorAll('[data-mk]')){
       i.oninput=()=>{const k=i.dataset.mk;P.v[k]=i.value;if(k==='0.3.2'||k==='0.3.1'||k==='0.4.2'||k==='0.4.1')cab('COP máquina',bastidor(P)||marca(P)||'Sin identificar');guardar();
         const it=i.closest('[data-it]');if(it)aviso(it)};
+      // variante, versión o denominación escritas en Identificación: si están en el PDF, se rellena lo de esa variante
+      if(IDEK.has(i.dataset.mk))i.onchange=()=>{const k=i.dataset.mk;setTimeout(()=>desdeIde(k).catch(()=>{}),0)};
     }
+    const mv=root.querySelector('.mvar');if(mv)enlazarVar(mv);
     for(const b of root.querySelectorAll('[data-mcp]'))b.onclick=()=>{const [h,m]=b.dataset.mcp.split('>');P.v[m]=P.v[h]||'';guardarYa();repintarSec(b)};
     for(const s of root.querySelectorAll('[data-mc]'))for(const b of s.querySelectorAll('button'))b.onclick=()=>{const k=s.dataset.mc,i=+b.dataset.i;P.c[k]=P.c[k]===i?undefined:i;if(P.c[k]==null)delete P.c[k];guardarYa();repintarSec(b)};
     for(const s of root.querySelectorAll('[data-mplaca]'))for(const b of s.querySelectorAll('button'))b.onclick=()=>{P.placa=P.placa===b.dataset.k?'':b.dataset.k;guardarYa();repintarSec(b)};
@@ -8040,7 +8111,7 @@ ${SEC.map(s=>`<details class="msec" data-sec="${s.id}"${(P.abiertas||[]).include
     for(const b of root.querySelectorAll('[data-mtodos]'))b.onclick=()=>{for(const it of SEC.find(s=>s.id===b.dataset.mtodos).f)if(it.c)P.c[it.c]=0;guardarYa();repintarSec(b)};
     for(const b of root.querySelectorAll('[data-mang]'))b.onclick=()=>{for(const it of ITEMS)if(it.t==='ang')P.c[it.c]=0;guardarYa();repintarSec(b)};
     const g=root.querySelector('[data-mcrear]');if(g)g.onclick=()=>revisar();
-    const pf=root.querySelector('[data-mpdf]');if(pf)pf.onclick=()=>abrirPDF();
+    for(const pf of root.querySelectorAll('[data-mpdf]'))pf.onclick=()=>abrirPDF();
   }
   // al escribir: el «auto» de su Cumple y el aviso, sin redibujar (para no perder el teclado)
   function aviso(el){
@@ -8076,23 +8147,84 @@ ${SEC.map(s=>`<details class="msec" data-sec="${s.id}"${(P.abiertas||[]).include
     document.body.appendChild(i);i.onchange=()=>{const f=i.files&&i.files[0];i.remove();if(f)leerPDF(f)};i.click()}
   async function leerPDF(file){
     showMsg('Leyendo «'+file.name+'»…');
-    try{const M=MaqPDF.analizar(await MaqPDF.paginas(file));
+    try{const pags=await MaqPDF.paginas(file),M=MaqPDF.analizar(pags);
       if(!M.vars.length&&!Object.keys(M.puntos).length)throw new Error('no encuentro la ficha de características ni las variantes. ¿Es el PDF de homologación de tipo?');
       const h={id:M.contrasena||file.name,nombre:file.name,M,usado:Date.now()};
-      await ponHom(h).catch(()=>{});$('#msg').hidden=true;elegir(h)}
+      // cotas con letras (A, B, C…): se guarda el dibujo para ver qué es cada una, y lo que ya dijo Daniel de este PDF
+      if(M.letras&&M.letras.length){if(M.dimsPag&&pags.doc)try{h.dibujo=await MaqPDF.dibujo(pags.doc,M.dimsPag)}catch(e){}
+        const old=(await homs()).find(x=>x.id===h.id);if(old&&old.letras&&Object.keys(old.letras).every(l=>M.letras.includes(l)))h.letras=old.letras}
+      await ponHom(h).catch(()=>{});HOM=h;$('#msg').hidden=true;elegir(h)}
     catch(e){showMsg('No se ha podido leer el PDF: '+(e&&e.message||e),true)}
+  }
+  const opts=(arr,v,vacio)=>(vacio!=null?`<option value="">${esc(vacio)}</option>`:'')+arr.map(a=>`<option${a===v?' selected':''}>${esc(a)}</option>`).join('');
+
+  // ---------- la variante en «Masas y dimensiones» (Daniel, 11 dic): eliges denominación, variante y versión y se rellena lo de esa variante ----------
+  let HOM=null;
+  async function homDe(){if(!P||!P.hom)return null;if(HOM&&HOM.id===P.hom.id)return HOM;HOM=(await homs()).find(h=>h.id===P.hom.id)||null;return HOM}
+  const IDEK=new Set(['0.6.1','0.6.2','0.7.1','0.7.2','0.8.1','0.8.2']);
+  const busca=(arr,t)=>norm(t)?arr.find(a=>igual(a,t)):undefined;
+  // la variante del PDF que corresponde a lo escrito en Identificación (primero la casilla que acabas de cambiar, luego Medición y luego Homologación)
+  function deIde(h,k){
+    const M=h.M,O=MaqPDF.opciones(M),t=r=>(k&&k.startsWith('0.'+r+'.')&&val(P,k))||val(P,'0.'+r+'.2')||val(P,'0.'+r+'.1');
+    const vT=t(6),dT=t(8),rT=t(7);let v=busca(M.vars,vT);const d=busca(O.dens,dT);
+    if(!v&&!vT&&d){const vs=O.varsDe(d);if(vs.length===1)v=vs[0]}
+    if(!v)return null;const ds=(M.porVar[v]||{}).dens||[],rs=O.versDe(v);
+    return {variante:v,den:d&&ds.includes(d)?d:ds.length===1?ds[0]:(d||dT),version:busca(rs,rT)||rT||(rs.length===1?rs[0]:'')};
+  }
+  async function desdeIde(k){
+    const h=await homDe();if(!h||!(h.M.v>=2))return;const s=deIde(h,k);if(!s)return;
+    const o=P.hom;if(o.variante===s.variante&&(o.version||'')===(s.version||'')&&(o.den||'')===(s.den||''))return;
+    aplicar(h,Object.assign(s,{bastidor:bastidor(P),letras:h.letras}),true);
+  }
+  function cajaVar(){
+    const tit='<span class="l">Variante de la homologación';
+    if(!P.hom)return `<div class="mvar">${tit}<small>Añade el PDF de homologación y aquí eliges la denominación, la variante y la versión: se rellena sola la columna Homologación de masas y dimensiones.</small></span><button type="button" class="primary" data-mpdf>Añadir PDF</button></div>`;
+    const h=HOM&&HOM.id===P.hom.id?HOM:null;
+    if(!h)return `<div class="mvar">${tit}<small>Cargando el PDF guardado…</small></span></div>`;
+    if(!(h.M.v>=2))return `<div class="mvar">${tit}<small>Este PDF lo leyó la versión anterior de la app, que en algunos PDF no sacaba las variantes ni las masas. Añádelo otra vez y luego eliges aquí la variante.</small></span><button type="button" class="primary" data-mpdfn>Añadir el PDF otra vez</button></div>`;
+    const M=h.M,O=MaqPDF.opciones(M),hp=P.hom,vs=O.varsDe(O.dens.includes(hp.den)?hp.den:''),rs=O.versDe(hp.variante),sug=!hp.variante&&deIde(h);
+    return `<div class="mvar">${tit}<small>${esc(M.contrasena||h.nombre)}. Elige la variante y se rellena la columna Homologación con lo de esa variante: masas, dimensiones, neumáticos, frenos… Lo que hayas escrito tú no se toca.</small></span>
+<div class="ins v3">${O.dens.length?`<label>Denominación comercial<select data-vd>${opts(O.dens,hp.den,'Todas')}</select></label>`:''}<label>Variante<select data-vv>${opts(vs,hp.variante,'— Elige —')}</select></label><label>Versión<select data-vr>${opts(rs,hp.version,'¿? (no la sé)')}</select></label></div>
+${sug?`<button type="button" class="primary" data-vsug>Rellenar con la variante ${esc(sug.variante)} de Identificación</button>`:''}
+${M.letras&&M.letras.length?`<p class="nota">En este PDF las cotas van con letras (${esc(M.letras.join(', '))}) y lo que es cada una solo sale en el dibujo. ${h.letras?'Ya dijiste qué es cada una.':'La app ha supuesto qué es cada una: compruébalo una vez con el dibujo.'}</p><button type="button" data-mletras>Ver el dibujo y qué es cada letra</button>`:''}</div>`;
+  }
+  function enlazarVar(mv){
+    const n=mv.querySelector('[data-mpdfn]');if(n)n.onclick=pedirPDF;
+    const h=HOM;if(!h||!P.hom||h.id!==P.hom.id)return;
+    const lt=mv.querySelector('[data-mletras]');if(lt)lt.onclick=letrasDlg;
+    const sg=mv.querySelector('[data-vsug]');if(sg)sg.onclick=()=>{const s=deIde(h);if(s)aplicar(h,Object.assign(s,{bastidor:bastidor(P),letras:h.letras}),true)};
+    const sd=mv.querySelector('[data-vd]'),sv=mv.querySelector('[data-vv]'),sr=mv.querySelector('[data-vr]');if(!sv)return;
+    const O=MaqPDF.opciones(h.M);
+    const pr=()=>{const rs=O.versDe(sv.value),cur=rs.includes(sr.value)?sr.value:rs.length===1?rs[0]:'';sr.innerHTML=opts(rs,cur,'¿? (no la sé)')};
+    const ir=()=>{const s={den:sd?sd.value:(P.hom.den||''),variante:sv.value,version:sr.value};
+      if(s.variante)aplicar(h,Object.assign(s,{bastidor:bastidor(P),letras:h.letras}),true);else{Object.assign(P.hom,s);guardarYa()}};
+    if(sd)sd.onchange=()=>{const vs=O.varsDe(sd.value),cur=vs.includes(sv.value)?sv.value:vs.length===1?vs[0]:'';sv.innerHTML=opts(vs,cur,'— Elige —');pr();ir()};
+    sv.onchange=()=>{const d=h.M.porVar[sv.value];if(sd&&d&&d.dens.length===1)sd.value=d.dens[0];pr();ir()};
+    sr.onchange=ir;
+  }
+  const irMas=()=>{const d=box.querySelector('details[data-sec="mas"]');if(!d)return;const hb=$('header.bar');window.scrollTo(0,d.getBoundingClientRect().top+window.scrollY-(hb?hb.offsetHeight:0)-8)};
+  // qué es cada letra del dibujo del anexo de dimensiones; se guarda con el PDF y vale para los siguientes COP
+  function letrasDlg(){
+    const h=HOM;if(!h||!h.M.letras)return;const M=h.M,map=h.letras||MaqPDF.letrasGuess(M),va=P.hom&&P.hom.variante,d=(va&&M.dims[va])||{};
+    ask('Qué es cada letra de las cotas',`<p class="hint">El PDF da las cotas con letras y lo que es cada una solo se ve en el dibujo${M.dimsPag?` (hoja ${M.dimsPag} del PDF)`:''}. ${h.letras?'Esto es lo que dijiste':'Esto es lo que ha supuesto la app'}: cámbialo si no es así. Se guarda para este PDF.</p>
+${h.dibujo?`<div class="mdib" data-mdib><img src="${h.dibujo}" alt="Dibujo de las cotas del PDF"></div><p class="hint">Toca el dibujo para verlo más grande.</p>`:''}
+<div class="mdlg">${M.letras.map(l=>`<label>Letra ${esc(l)}${d[l]?` · ${esc(d[l])} en la ${esc(va)}`:''}<select data-ml="${esc(l)}"><option value="">No va al COP</option>${MaqPDF.COTAS.map(([k,t])=>`<option value="${k}"${map[l]===k?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`).join('')}</div>`,
+      [['Cancelar',null,irMas],['Guardar','primary',()=>{const m={};for(const s of B.querySelectorAll('[data-ml]'))if(s.value)m[s.dataset.ml]=s.value;h.letras=m;ponHom(h).catch(()=>{});
+        if(P.hom&&P.hom.variante)aplicar(h,{den:P.hom.den,variante:P.hom.variante,version:P.hom.version,bastidor:bastidor(P),letras:m},true);else repintar();irMas()}]]);
+    const B=$('#dlgB'),dv=B.querySelector('[data-mdib]');if(dv)dv.onclick=()=>dv.classList.toggle('zoom');
   }
   // Daniel dice denominación, variante, versión y bastidor; la variante sale sola si la denominación solo tiene una
   function elegir(h){
     const M=h.M,O=MaqPDF.opciones(M),pr0=P.hom&&P.hom.id===h.id?P.hom:{};
     const den0=pr0.den||val(P,'0.8.2')||val(P,'0.8.1'),var0=pr0.variante||val(P,'0.6.2')||val(P,'0.6.1'),ver0=pr0.version||val(P,'0.7.2')||val(P,'0.7.1');
-    const opt=(arr,v,vacio)=>(vacio?`<option value="">${esc(vacio)}</option>`:'')+arr.map(a=>`<option${a===v?' selected':''}>${esc(a)}</option>`).join('');
+    const opt=(arr,v,vacio)=>opts(arr,v,vacio||null);
     ask('Rellenar desde el PDF',`<p><b>${esc(M.contrasena||h.nombre)}</b> · ${esc([M.marca,M.tipo].filter(Boolean).join(' · '))}</p>
 <div class="mdlg">${O.dens.length?`<label>Denominación comercial<select data-hd>${opt(O.dens,O.dens.includes(den0)?den0:'','— Elige —')}</select></label>`:`<label>Denominación comercial<input data-hd value="${esc(den0)}"></label>`}
 <label>Variante<select data-hv></select></label><label>Versión<select data-hr></select></label>
 <label>Nº de bastidor<input data-hb value="${esc(val(P,'0.4.2')||val(P,'0.4.1'))}" autocapitalize="characters" autocomplete="off"></label></div>
-<p class="hint">Se pone la columna Homologación con lo que dice el PDF y, en Medición, solo lo que no mides: identificación, ejes y ruedas, MMTA y MMA, frenado, motor (menos su homologación) y enganches. Lo que ya hayas escrito tú no se toca.</p>`,
-      [['Cancelar'],['Rellenar','primary',()=>aplicar(h,{den:norm(sd.value),variante:sv.value,version:sr.value,bastidor:norm(B.querySelector('[data-hb]').value).toUpperCase().replace(/\s/g,'')})]]);
+<p class="hint">Se pone la columna Homologación con lo que dice el PDF y, en Medición, solo lo que no mides: identificación, ejes y ruedas, MMTA y MMA, frenado, motor (menos su homologación) y enganches. Lo que ya hayas escrito tú no se toca.</p>
+<p class="hint">¿Aún no sabes la variante? Déjala sin elegir: la eliges luego en «Masas y dimensiones» o la escribes en Identificación, y se rellena entonces.</p>`,
+      [['Cancelar'],['Rellenar','primary',()=>aplicar(h,{den:norm(sd.value),variante:sv.value,version:sr.value,bastidor:norm(B.querySelector('[data-hb]').value).toUpperCase().replace(/\s/g,''),letras:h.letras})]]);
     const B=$('#dlgB'),sd=B.querySelector('[data-hd]'),sv=B.querySelector('[data-hv]'),sr=B.querySelector('[data-hr]');
     const pvr=()=>{const rs=O.versDe(sv.value),cur=rs.includes(sr.value)?sr.value:rs.includes(ver0)?ver0:rs.length===1?rs[0]:'';sr.innerHTML=opt(rs,cur,'¿? (no la sé)')};
     const pv=()=>{const vs=O.varsDe(O.dens.includes(sd.value)?sd.value:''),cur=vs.includes(sv.value)?sv.value:vs.includes(var0)?var0:vs.length===1?vs[0]:'';
@@ -8100,7 +8232,7 @@ ${SEC.map(s=>`<details class="msec" data-sec="${s.id}"${(P.abiertas||[]).include
     sd.onchange=pv;sv.onchange=()=>{const d=M.porVar[sv.value];if(d&&d.dens.length===1&&O.dens.length&&sd.value!==d.dens[0])sd.value=d.dens[0];pvr()};
     pv();
   }
-  function aplicar(h,sel){
+  function aplicar(h,sel,suave){ // suave: desde el recuadro de la variante o desde Identificación (sin ventana, sin cerrar apartados)
     const R=MaqPDF.resolver(h.M,sel),puso=P.pdfPuso||{},nuevo={};let nh=0,nm=0,tuyo=0;
     // libre: vacía, o con lo que puso el PDF antes (si cambias de variante se cambia); lo escrito por Daniel no se toca
     const libre=k=>!val(P,k)||(puso[k]!=null&&norm(puso[k])===val(P,k));
@@ -8113,15 +8245,18 @@ ${SEC.map(s=>`<details class="msec" data-sec="${s.id}"${(P.abiertas||[]).include
     for(const k in R.c)if(P.c[k]==null)P.c[k]=R.c[k];
     P.pdfPuso=nuevo;
     P.hom={id:h.id,contrasena:h.M.contrasena,nombre:h.nombre,den:sel.den,variante:sel.variante,version:sel.version};
-    h.usado=Date.now();ponHom(h).catch(()=>{});
-    P.abiertas=['ide'];guardarYa();pintar();
+    h.usado=Date.now();ponHom(h).catch(()=>{});HOM=h;
+    if(suave){guardarYa();repintar();
+      toast(sel.variante?`Rellenado con la variante ${sel.variante}: ${nh} casillas de homologación y ${nm} de medición.${tuyo?` ${tuyo===1?'Una casilla que tenías escrita no se ha tocado':tuyo+' casillas que tenías escritas no se han tocado'}.`:''}`:'Sin variante elegida.');return}
+    P.abiertas=['ide'];if(!sel.variante||(h.M.letras&&h.M.letras.length))P.abiertas.push('mas');guardarYa();pintar();
     const falta=['Neumáticos: dimensiones e índice de carga','Masas y dimensiones que mides (distancias, vías, voladizo, longitud, altura, anchura, tara y MOM)',
       'Nº de homologación del motor (en el PDF va con ????) y fecha del motor','Luces: número, contraseñas, alturas y ángulos','Contraseñas del avisador, retrovisores, parabrisas y vidrios',
       'Placa de matrícula, placa del fabricante, control COP y firma'];
     if(!sel.version)falta.unshift('Versión');if(!sel.bastidor)falta.unshift('Nº de bastidor');
-    if(!sel.variante)falta.unshift('Variante: sin ella no salen neumáticos, dimensiones ni masas del PDF');
+    if(!sel.variante)falta.unshift('Variante: sin ella no salen neumáticos, dimensiones ni masas del PDF. Elígela cuando la sepas en «Masas y dimensiones» o escríbela en Identificación');
+    const let_=h.M.letras&&h.M.letras.length&&!h.letras?`<p class="hint">En este PDF las cotas van con letras (${esc(h.M.letras.join(', '))}). Mira una vez en «Masas y dimensiones» → «Ver el dibujo y qué es cada letra» si la app ha acertado.</p>`:'';
     ask('Rellenado desde el PDF',`<p>Puestas <b>${nh}</b> casillas de homologación y <b>${nm}</b> de medición.${tuyo?` ${tuyo===1?'Una casilla que ya tenías escrita no se ha tocado':tuyo+' casillas que ya tenías escritas no se han tocado'}.`:''}</p>
-${(h.M.avisos||[]).map(a=>`<p class="mav">⚠ ${esc(a)}</p>`).join('')}<p><b>Te toca a ti:</b></p><ul class="mfal">${falta.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`,[['Vale','primary']]);
+${(h.M.avisos||[]).map(a=>`<p class="mav">⚠ ${esc(a)}</p>`).join('')}${let_}<p><b>Te toca a ti:</b></p><ul class="mfal">${falta.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`,[['Vale','primary']]);
   }
   async function crear(){
     const p=P;guardarYa();showMsg('Preparando el Word…');
