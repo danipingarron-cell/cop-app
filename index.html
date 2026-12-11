@@ -4166,7 +4166,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
   }catch(e){}
 // «Pregúntale a Claude» quitado (lo pidió Daniel, 25 oct); queda la versión bajo el inicio
-{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 11 dic, 11:27';$('#homeNote').after(v);}
+{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 11 dic, 12:56';$('#homeNote').after(v);}
 // COC compartido desde otra app del móvil (Archivos, Outlook, WhatsApp…: «Compartir» → COP). El service worker lo deja en la
 // caché «cop-compartido» y abre la app con ?compartido=N; aquí se recoge y sigue igual que «Añadir COC» desde el inicio
 async function recibirCompartido(){
@@ -7992,8 +7992,12 @@ button.tile.maq{grid-column:1/-1;flex-direction:row;align-items:center;min-heigh
 #maquinas .mvar>button{justify-self:start;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700}
 #maquinas .mvar .nota{margin:0}
 .mtoast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:80;background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:12px;font-size:14px;line-height:1.35;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;box-shadow:0 6px 22px rgba(0,0,0,.28)}
-#dlg .mdib{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:10px;background:#fff;margin:8px 0 4px;cursor:zoom-in}
-#dlg .mdib img{display:block;width:100%}#dlg .mdib.zoom{cursor:zoom-out}#dlg .mdib.zoom img{width:260%;max-width:none}`;
+#maquinas .mdib{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:zoom-in}
+#maquinas .mdib img{display:block;width:100%}#maquinas .mdib.zoom{cursor:zoom-out}#maquinas .mdib.zoom img{width:260%;max-width:none}
+#maquinas details.mdibu{display:grid;gap:8px}#maquinas details.mdibu>summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--accent);padding:2px 0}
+#maquinas details.mdibu[open]>summary{margin-bottom:8px}#maquinas .mdibu .nota{margin:6px 0}
+#maquinas details.mlet>summary{cursor:pointer;font-size:13px;color:var(--ink);line-height:1.4}#maquinas details.mlet>summary b{color:var(--accent)}
+#maquinas .mlet .ins{margin-top:8px}`;
   document.head.appendChild(st);
   const tiles=document.querySelector('#homeMain .tiles');
   tiles.insertAdjacentHTML('beforeend',`<button type="button" class="tile maq" id="tMaq"><span class="ic">${ICO}</span><span><b>COP máquinas</b><span class="d">Plantilla de máquinas (PRC-08.02 MAA): sale el Word relleno</span></span></button>`);
@@ -8186,12 +8190,24 @@ ${SEC.map(s=>`<details class="msec" data-sec="${s.id}"${(P.abiertas||[]).include
     return `<div class="mvar">${tit}<small>${esc(M.contrasena||h.nombre)}. Elige la variante y se rellena la columna Homologación con lo de esa variante: masas, dimensiones, neumáticos, frenos… Lo que hayas escrito tú no se toca.</small></span>
 <div class="ins v3">${O.dens.length?`<label>Denominación comercial<select data-vd>${opts(O.dens,hp.den,'Todas')}</select></label>`:''}<label>Variante<select data-vv>${opts(vs,hp.variante,'— Elige —')}</select></label><label>Versión<select data-vr>${opts(rs,hp.version,'¿? (no la sé)')}</select></label></div>
 ${sug?`<button type="button" class="primary" data-vsug>Rellenar con la variante ${esc(sug.variante)} de Identificación</button>`:''}
-${M.letras&&M.letras.length?`<p class="nota">En este PDF las cotas van con letras (${esc(M.letras.join(', '))}) y lo que es cada una solo sale en el dibujo. ${h.letras?'Ya dijiste qué es cada una.':'La app ha supuesto qué es cada una: compruébalo una vez con el dibujo.'}</p><button type="button" data-mletras>Ver el dibujo y qué es cada letra</button>`:''}</div>`;
+${M.letras&&M.letras.length?dibujoH(h):''}</div>`;
+  }
+  // dibujo de las cotas del PDF (Daniel, 11 dic: encima de las medidas, para comparar) y qué es cada letra
+  function dibujoH(h){
+    const M=h.M,map=h.letras||MaqPDF.letrasGuess(M),va=P.hom.variante,d=(va&&M.dims[va])||{},nom=k=>(MaqPDF.COTAS.find(c=>c[0]===k)||[,'no va al COP'])[1].toLowerCase();
+    return `<details class="mdibu" data-mdibu${P.sinDibujo?'':' open'}><summary>Dibujo de las cotas del PDF${M.dimsPag?` (hoja ${M.dimsPag})`:''}</summary>
+${h.dibujo?`<div class="mdib" data-mdib><img src="${h.dibujo}" alt="Dibujo de las cotas del PDF"></div><p class="nota">Toca el dibujo para verlo más grande.</p>`:'<p class="nota">No se ha podido sacar el dibujo del PDF.</p>'}
+<details class="mlet"><summary>${M.letras.map(l=>`<b>${esc(l)}</b> ${esc(nom(map[l]))}`).join(' · ')}. ${h.letras?'Lo dijiste tú':'Lo ha supuesto la app'}: toca para cambiarlo.</summary>
+<div class="ins">${M.letras.map(l=>`<label>${esc(l)}${d[l]?` · ${esc(d[l])}`:''}<select data-ml="${esc(l)}"><option value="">No va al COP</option>${MaqPDF.COTAS.map(([k,t])=>`<option value="${k}"${map[l]===k?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`).join('')}</div></details></details>`;
   }
   function enlazarVar(mv){
     const n=mv.querySelector('[data-mpdfn]');if(n)n.onclick=pedirPDF;
     const h=HOM;if(!h||!P.hom||h.id!==P.hom.id)return;
-    const lt=mv.querySelector('[data-mletras]');if(lt)lt.onclick=letrasDlg;
+    const dv=mv.querySelector('[data-mdib]');if(dv)dv.onclick=()=>dv.classList.toggle('zoom');
+    const du=mv.querySelector('[data-mdibu]');if(du)du.ontoggle=()=>{P.sinDibujo=!du.open;guardar()};
+    for(const s of mv.querySelectorAll('[data-ml]'))s.onchange=()=>{const m={};for(const x of mv.querySelectorAll('[data-ml]'))if(x.value)m[x.dataset.ml]=x.value;h.letras=m;ponHom(h).catch(()=>{});
+      if(P.hom.variante)aplicar(h,{den:P.hom.den,variante:P.hom.variante,version:P.hom.version,bastidor:bastidor(P),letras:m},true);else repintar();
+      const l=box.querySelector('details.mlet');if(l)l.open=true};
     const sg=mv.querySelector('[data-vsug]');if(sg)sg.onclick=()=>{const s=deIde(h);if(s)aplicar(h,Object.assign(s,{bastidor:bastidor(P),letras:h.letras}),true)};
     const sd=mv.querySelector('[data-vd]'),sv=mv.querySelector('[data-vv]'),sr=mv.querySelector('[data-vr]');if(!sv)return;
     const O=MaqPDF.opciones(h.M);
@@ -8201,17 +8217,6 @@ ${M.letras&&M.letras.length?`<p class="nota">En este PDF las cotas van con letra
     if(sd)sd.onchange=()=>{const vs=O.varsDe(sd.value),cur=vs.includes(sv.value)?sv.value:vs.length===1?vs[0]:'';sv.innerHTML=opts(vs,cur,'— Elige —');pr();ir()};
     sv.onchange=()=>{const d=h.M.porVar[sv.value];if(sd&&d&&d.dens.length===1)sd.value=d.dens[0];pr();ir()};
     sr.onchange=ir;
-  }
-  const irMas=()=>{const d=box.querySelector('details[data-sec="mas"]');if(!d)return;const hb=$('header.bar');window.scrollTo(0,d.getBoundingClientRect().top+window.scrollY-(hb?hb.offsetHeight:0)-8)};
-  // qué es cada letra del dibujo del anexo de dimensiones; se guarda con el PDF y vale para los siguientes COP
-  function letrasDlg(){
-    const h=HOM;if(!h||!h.M.letras)return;const M=h.M,map=h.letras||MaqPDF.letrasGuess(M),va=P.hom&&P.hom.variante,d=(va&&M.dims[va])||{};
-    ask('Qué es cada letra de las cotas',`<p class="hint">El PDF da las cotas con letras y lo que es cada una solo se ve en el dibujo${M.dimsPag?` (hoja ${M.dimsPag} del PDF)`:''}. ${h.letras?'Esto es lo que dijiste':'Esto es lo que ha supuesto la app'}: cámbialo si no es así. Se guarda para este PDF.</p>
-${h.dibujo?`<div class="mdib" data-mdib><img src="${h.dibujo}" alt="Dibujo de las cotas del PDF"></div><p class="hint">Toca el dibujo para verlo más grande.</p>`:''}
-<div class="mdlg">${M.letras.map(l=>`<label>Letra ${esc(l)}${d[l]?` · ${esc(d[l])} en la ${esc(va)}`:''}<select data-ml="${esc(l)}"><option value="">No va al COP</option>${MaqPDF.COTAS.map(([k,t])=>`<option value="${k}"${map[l]===k?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`).join('')}</div>`,
-      [['Cancelar',null,irMas],['Guardar','primary',()=>{const m={};for(const s of B.querySelectorAll('[data-ml]'))if(s.value)m[s.dataset.ml]=s.value;h.letras=m;ponHom(h).catch(()=>{});
-        if(P.hom&&P.hom.variante)aplicar(h,{den:P.hom.den,variante:P.hom.variante,version:P.hom.version,bastidor:bastidor(P),letras:m},true);else repintar();irMas()}]]);
-    const B=$('#dlgB'),dv=B.querySelector('[data-mdib]');if(dv)dv.onclick=()=>dv.classList.toggle('zoom');
   }
   // Daniel dice denominación, variante, versión y bastidor; la variante sale sola si la denominación solo tiene una
   function elegir(h){
@@ -8254,7 +8259,7 @@ ${h.dibujo?`<div class="mdib" data-mdib><img src="${h.dibujo}" alt="Dibujo de la
       'Placa de matrícula, placa del fabricante, control COP y firma'];
     if(!sel.version)falta.unshift('Versión');if(!sel.bastidor)falta.unshift('Nº de bastidor');
     if(!sel.variante)falta.unshift('Variante: sin ella no salen neumáticos, dimensiones ni masas del PDF. Elígela cuando la sepas en «Masas y dimensiones» o escríbela en Identificación');
-    const let_=h.M.letras&&h.M.letras.length&&!h.letras?`<p class="hint">En este PDF las cotas van con letras (${esc(h.M.letras.join(', '))}). Mira una vez en «Masas y dimensiones» → «Ver el dibujo y qué es cada letra» si la app ha acertado.</p>`:'';
+    const let_=h.M.letras&&h.M.letras.length&&!h.letras?`<p class="hint">En este PDF las cotas van con letras (${esc(h.M.letras.join(', '))}). En «Masas y dimensiones» tienes el dibujo del PDF encima de las medidas: mira una vez si la app ha acertado qué es cada letra.</p>`:'';
     ask('Rellenado desde el PDF',`<p>Puestas <b>${nh}</b> casillas de homologación y <b>${nm}</b> de medición.${tuyo?` ${tuyo===1?'Una casilla que ya tenías escrita no se ha tocado':tuyo+' casillas que ya tenías escritas no se han tocado'}.`:''}</p>
 ${(h.M.avisos||[]).map(a=>`<p class="mav">⚠ ${esc(a)}</p>`).join('')}${let_}<p><b>Te toca a ti:</b></p><ul class="mfal">${falta.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`,[['Vale','primary']]);
   }
