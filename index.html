@@ -4166,7 +4166,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
   }catch(e){}
 // «Pregúntale a Claude» quitado (lo pidió Daniel, 25 oct); queda la versión bajo el inicio
-{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 11 dic, 12:56';$('#homeNote').after(v);}
+{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 11 dic, 13:04';$('#homeNote').after(v);}
 // COC compartido desde otra app del móvil (Archivos, Outlook, WhatsApp…: «Compartir» → COP). El service worker lo deja en la
 // caché «cop-compartido» y abre la app con ?compartido=N; aquí se recoge y sigue igual que «Añadir COC» desde el inicio
 async function recibirCompartido(){
@@ -7407,7 +7407,7 @@ const MaqPDF=(()=>{
   // contraseña de un dispositivo: «148R00 2a E9 1696» → E9 1696; «1a E9 01 23425» → E9 23425 (el 01 es la serie de enmiendas)
   function codigos(t){const out=[];for(const m of String(t||'').matchAll(/\bE\s?(\d{1,2})\s+((?:\d{2}\s+)?\d{3,7})\b/g)){const g=m[2].trim().split(/\s+/),n=g.length>1?g[g.length-1]:g[0];
     const c='E'+m[1]+' '+n;if(!out.includes(c))out.push(c)}return out}
-  const empresa=ls=>{const o=[];for(const l of ls){if(o.length&&/^(N[º°o]\.?\s*\d|NO\.?\s*\d|C\/|Calle|Avda|Avenida|Pol[ií]gono|Ctra|Carretera|R[uú]a|Plaza|Camino|\d)/i.test(l))break;o.push(l);
+  const empresa=ls=>{const o=[];for(const l of ls){if(o.length&&(/^(N[º°o]\.?\s*\d|NO\.?\s*\d|C\/|Calle|Avda|Avenida|Pol[ií]gono|Ctra|Carretera|R[uú]a|Plaza|Camino|\d)/i.test(l)||/\d/.test(l)))break;o.push(l);
     if(/\b(LTD|LIMITED|S\.?\s?L\.?U?|S\.?\s?A\.?U?|GMBH|INC|S\.?P\.?A|S\.?R\.?L|B\.?V|N\.?\s?V|AG|CORP|CO)\.?$/i.test(l))break}return norm(o.join(' '))};
 
   // ---------- lo que depende de la variante: «Variante [?]A: 460/70 R24», «Variante/versión [?]B/?NX y [?]C/?NX: A6» ----------
@@ -7453,6 +7453,7 @@ const MaqPDF=(()=>{
     let m;
     if((m=/\b([A-Z]{2,4}-\d{3,6}\*\d{2})\b/.exec(texto)))M.contrasena=m[1];
     if((m=/INFORME\s+N[ºo°]\.?:?\s*\|?\s*(\d[\w\-\/]{7,}(?:\s+Ext\.?\s*\d+)?)/i.exec(texto))||(m=/N[uú]mero\s+(?:de\s+)?Informe\s+(?:del?\s+)?Servicio\s+T[eé]cnico:?\s*\|?\s*([\w\-\/]{8,}|[A-Z]{2,5}\s+[\w\-\/]{5,})/i.exec(texto)))M.informe=norm(m[1]);
+    else if((m=/N[uú]mero de la comunicaci[oó]n[^:\n]*:\s*\|?\s*(\d[\w\-\/.]{6,})/i.exec(texto))||(m=/N[ºo°]\.?\s+de\s+Informe:?\s*\|?\s*(\d[\w\-\/.]{6,})/i.exec(texto)))M.informe=norm(m[1]);
     if((m=/fecha de emisi[oó]n del informe:[^\n]*?(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4})/i.exec(texto))||(m=/Fecha de la comunicaci[oó]n[^:\n]*:\s*\|?\s*(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4})/i.exec(texto)))M.fechaInf=fIso(m[1]);
 
     // ficha de características: puntos numerados (número a la izquierda, valor en su columna)
@@ -7471,6 +7472,10 @@ const MaqPDF=(()=>{
         if(n){cur=M.puntos[n]=[];cx=vxL(l);if(cx==null)cx=xv[l.p]}if(!cur||cx==null)continue;
         const v=une(l.a.filter(a=>a.x>=cx-6),l.h);if(v)cur.push(v)}
     }
+    const FR=/^(Freno de (servicio|estacionamiento|socorro)|Fuentes de energ|PUESTO DEL|DISPOSITIVO|Dispositivo|Acoplamiento|Retardador)/i;
+    const reducida=re=>{const i=L.findIndex(l=>re.test(l.t));if(i<0)return null;const o=[],m0=/\|\s*(.+)$/.exec(L[i].t);if(m0)o.push(m0[1]);
+      for(let k=i+1;k<L.length&&k<i+9&&L[k].p===L[i].p&&!FR.test(L[k].t);k++)o.push(L[k].t);return o.length?o:null};
+    M.frenoRed={serv:reducida(/^Freno de servicio \(tipo\)/i),est:reducida(/^Freno de estacionamiento\s*(\|.*)?$/i)};
     const P=n=>M.puntos[n]||[];
     M.marca=sinVer(P('0.1').join(' '));M.tipo=sinVer(P('0.2.1').join(' '));M.fabricante=empresa(P('0.4'));
     // el fabricante de la resolución, por si no coincide con la ficha (MACHINERY / MAQUINERY)
@@ -7574,11 +7579,13 @@ const MaqPDF=(()=>{
             const mio=resto.filter(x=>x.y>=fin);f.cs.push(...mio);resto=resto.filter(x=>x.y<fin)})}
         for(const l of cuerpo){const s=trozos(l).filter(c=>c.c>=a0&&c.c<a1).map(c=>c.s).join(' ');const f=s&&cerF(l.y);if(f)f.as.push(s)}
         const limpia=t=>norm(String(t).replace(/Componente\s*\(UTI\):?/gi,'').replace(/Instalaci[oó]n:?/gi,'').replace(/Ver informe n?[.ºo°]*:?/gi,'').replace(/\bE\s+(\d)/g,'E$1').replace(/\s*-\s*(?=\d{4,})/g,'-'));
-        for(const f of filas){const a=norm(f.as.join(' ')),ls=f.cs.map(x=>x.s),jn=ls.map(limpia).filter(Boolean),c=jn.join(' / ');
+        for(const f of filas){const a=norm(f.as.join(' ')),ls=[];for(const x of f.cs){if(ls.length&&/[-–]$/.test(ls[ls.length-1])&&/^\d/.test(x.s))ls[ls.length-1]+=x.s;else ls.push(x.s)}
+          const jn=ls.map(limpia).filter(Boolean),c=jn.join(' / ');
           if(/avisador/i.test(a)){if(c)M.otros['11.1.1']=c}
           else if(/retrovisor/i.test(a)){const cl2=/Clase\s+([IVX]+)/i.exec(ls.join(' '));if(cl2)M.otros.clase=cl2[1];const r=jn.map(x=>x.replace(/^Clase\s+[IVX]+:?\s*/i,'')).filter(Boolean);if(r.length)M.otros['12.3.1']=r.join(' / ')}
           else if(/parabrisas|vidrio/i.test(a)){let modo='pb';const pb=[],ov=[];
-            for(const x of jn){let y=x;if(/^Parabrisas:?/i.test(y)){modo='pb';y=y.replace(/^Parabrisas:?\s*/i,'')}if(/^Otros vidrios:?/i.test(y)){modo='ov';y=y.replace(/^Otros vidrios:?\s*/i,'')}if(y)(modo==='pb'?pb:ov).push(y)}
+            for(const x of jn){let y=x;if(/^Parabrisas:?/i.test(y)){modo='pb';y=y.replace(/^Parabrisas:?\s*/i,'')}else if(/^Otros vidrios:?/i.test(y)){modo='ov';y=y.replace(/^Otros vidrios:?\s*/i,'')}
+              else if(/^[A-Za-zÁÉÍÓÚáéíóúñ][A-Za-zÁÉÍÓÚáéíóúñ ]{2,24}:\s*\S/.test(y))modo='ov';if(y)(modo==='pb'?pb:ov).push(y)}
             if(pb.length)M.otros['14.1.1']=pb.join(' / ');if(ov.length)M.otros['14.2.1']=ov.join(' / ')}
           else if(/enganche|acoplamiento/i.test(a))M.otros['13.1.1']=/no procede/i.test(c+' '+a)||!c?'No procede':c;
           else if(/contaminaci|emisiones/i.test(a)&&c)M.otros.motor=c.replace(/\s*\/\s*(\(Fase)/i,' $1')}
@@ -7619,7 +7626,7 @@ const MaqPDF=(()=>{
     // «4 ruedas» → 4; con cadenas va el texto («2 bandas de caucho…», «No procede»)
     const cuenta=t=>{const m=/^(\d+)\s+(ejes?|ruedas?|neum[aá]ticos?)\b/i.exec(norm(t));return m?m[1]:/^\d+$/.test(norm(t))?norm(t):t};
     pon('4.1.1',cuenta(V('1.1')));pon('4.2.1',cuenta(V('1.2').replace(/\s*No procede$/i,'')));pon('4.3.1',V('1.3'));pon('4.4.1',cuenta(V('5.1.1')));
-    pon('4.5.1',V('5.2'));pon('4.6.1',[V('5.4'),V('5.3')].filter(Boolean).join(' - '));
+    pon('4.5.1',V('5.2'));pon('4.6.1',[...new Set([V('5.4'),V('5.3')].filter(Boolean))].join(' - '));
     // cotas del anexo 1b: con su nombre, o con letras del dibujo (A, B, C…) que dice Daniel qué son (si no, las que supone la app)
     let d=M.dims[sel.variante]||{};if(M.letras&&M.letras.length){const map=sel.letras||letrasGuess(M),o={volDel:d.volDel};for(const l in map)if(map[l]&&d[l]!=null&&!o[map[l]])o[map[l]]=d[l];d=o}
     // masas: tabla del anexo 2 o, si no, los puntos 2.2 a 2.5.1 de la ficha («Según variante: ???????????61?: 5650 – 5875»)
@@ -7634,7 +7641,9 @@ const MaqPDF=(()=>{
     const me=ms.mmtaEjes||[],ma=(ms.mmaEjes&&ms.mmaEjes.length?ms.mmaEjes:me);
     if(me[0]){pon('5.8.1#1',me[0]);pon('5.8.1#2',me[1])}if(ma[0]){pon('5.10.1#1',ma[0]);pon('5.10.1#2',ma[1])}
     pon('5.11.1',ms.tara);pon('5.12.1',ms.mom);
-    pon('6.1.1',V('7.1.1')||V('7.1'));pon('6.2.1',V('7.3'));
+    // frenos (Daniel, 11 dic: «tal cual», sin resumir): lo de la ficha reducida; si no está, el 7.1 con el 7.1.1 y el 7.3
+    const FRd=M.frenoRed||{},fv=a=>a?valor(a,sel,M.vars):'',une2=(a,b)=>a&&b&&!/^(no procede|ver\b)/i.test(b)&&!a.includes(b)?a.replace(/[.,;:]\s*$/,'')+'. '+b:(a||b);
+    pon('6.1.1',fv(FRd.serv)||une2(V('7.1'),V('7.1.1')));pon('6.2.1',fv(FRd.est)||V('7.3'));
     pon('7.1.1',V('3.1').split(/\s+\/\s+/)[0]);pon('7.2.1',V('3.2'));pon('7.3.1',V('3.6.1')||M.otros.motor);pon('7.4.1',V('3.4'));
     const c35=V('3.5'),ci=/([\d.,]+)\s*cm\s?3?\b/i.exec(c35),c3=/^[\d.,]+\s*\/\s*[\d.,]+\s*\/\s*([\d.,]+)$/.exec(c35); // «98 / 110 / 3319» = diámetro / carrera / cilindrada
     pon('7.5.1',ci?ci[1]+' cm3':c3?c3[1]+' cm3':c35);
@@ -7769,7 +7778,7 @@ const Maquinas=(()=>{
   const comodin=(h,m)=>new RegExp('^'+llano(h).split(/\?+/).map(x=>x.replace(/[.*+^${}()|[\]\\\/]/g,'\\$&')).join('.+?')+'$').test(llano(m));
   const igual=(a,b)=>norm(a).toUpperCase().replace(/\s/g,'')===norm(b).toUpperCase().replace(/\s/g,'');
   // la homologación da varias contraseñas posibles («E1 20024 / E3 56937 / …»): vale si todas las que lleva la máquina están entre ellas
-  const enLista=(h,m)=>{const z=x=>x.toUpperCase().replace(/\s/g,''),op=norm(h).split(/\s+\/\s+/).map(z),ms=norm(m).split(/\s+\/\s+|\s*;\s*/).map(z).filter(Boolean);return op.length>1&&ms.length>0&&ms.every(x=>op.includes(x))};
+  const enLista=(h,m)=>{const z=x=>x.replace(/^[A-Za-zÁÉÍÓÚáéíóúñ ]{3,25}:\s*/,'').toUpperCase().replace(/[\s\-–]/g,'').replace(/^(I{1,3}|IV|V|VI)(?=E\d)/,''),op=norm(h).split(/\s+\/\s+/).map(z),ms=norm(m).split(/\s+\/\s+|\s*;\s*/).map(z).filter(Boolean);return op.length>0&&ms.length>0&&ms.every(x=>op.includes(x))};
   // devuelve {auto:0|null, mal:'texto'}
   function estado(P,it){
     const v=P.v;
