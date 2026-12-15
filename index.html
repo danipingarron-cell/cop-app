@@ -3563,7 +3563,7 @@ const CocLector=(()=>{
     '18.3':[/eje\s*central/i],'18.4':[/sin\s*frenos/i],'4.1':[/(Espacio|Separaci[oó]n)\s+entre\s+(los\s+)?ejes/i],'35':[/Combinaci[oó]n\s+de\s+neum/i]};
   function campos(T){
     // fuera las marcas de agua del COC de MAN («FOR INFORMATION PURPOSES ONLY», «COPY»)
-    T=T.map(t=>t.replace(/[|\[\]{}]/g,' ').replace(/\b(FOR\s+INFORMATION|PURPOSES\s+ONLY|COPY)\b/g,' ').replace(/\s+/g,' ').trim()
+    T=T.map(t=>t.replace(/(^|\s)B(?=[0O]{3}\s*k[gq9]\b)/g,'$18')).map(t=>t.replace(/[|\[\]{}]/g,' ').replace(/\b(FOR\s+INFORMATION|PURPOSES\s+ONLY|COPY)\b/g,' ').replace(/\s+/g,' ').trim()
       // el OCR lee «0,2 Type» o «18. 3 Centre-axle trailer»: son el 0.2 y el 18.3 (COC de Isuzu escaneado, 19 nov)
       .replace(/^(\d{1,2}),(\d{1,2})(?=\s+\p{L}{3})/u,'$1.$2').replace(/^(\d{1,2})\.\s(\d)(?=\s+\p{L}{3})/u,'$1.$2'));
     const pos=n=>{const re=new RegExp('^'+n.replace(/\./g,'\\.')+'\\.?\\s');let i=T.findIndex(t=>re.test(t));
@@ -3601,6 +3601,7 @@ const CocLector=(()=>{
       if(m){r.tipo=m[1];r.variante=m[2];r.version=m[3]}}
     r.denominacion_comercial=valor('0.2.1');
     const i04=pos('0.4'),cat=(valor('0.4')||'').match(/\b([MNOLT]\d?[A-Z]?G?)\b/)||(i04>=0?T[i04].match(/(?:^|\s)([MNO][1-4]G?)(?=\s|$)/):null);r.categoria=cat?cat[1]:null;
+    // «NG» (15 dic, Arocs escaneado: el OCR se come el 3 de «N3G»): la cifra de la N sale de la masa máxima, más abajo
     const vin=(valor('0.10')||'').replace(/\s/g,'').match(VIN);
     const vinTodo=T.find(t=>/identificaci|VIN|identification/i.test(t)&&VIN.test(t.replace(/\s/g,' ')));
     r.bastidor=vin?vin[0]:vinTodo?vinTodo.match(VIN)[0]:vinDe(valor('0.10'))||vinDe((T.find(t=>/identificaci|VIN|identi\S*\s+number/i.test(t)&&vinDe(t)))||'');
@@ -3620,8 +3621,12 @@ const CocLector=(()=>{
     r.homologacion=h?h.replace(/\s/g,'').replace(/\*2018\/85\d\*/,'*2018/858*').replace(/\*2007\/4\d\*/,'*2007/46*'):null; // el OCR cambia a veces la última cifra del reglamento
     const kg=(v,max)=>{const n=num(v);return n!==null&&n<=max?n:null}; // fuera de rango = mal leído: mejor vacío
     r.mmta_total=kg(valor('16.1'),60000);
-    const ejesDe=b=>{const ejes=[];
+    const ejesDe=b=>{const ejes=[];b=b.replace(/(^|\s)[B8][O0]{3}(?=\s*k)/g,'$18000').replace(/(?<=\d)[Oo](?=[\dO]*\s*k[gq9])/g,'0'); // «B000 kg» = 8000 (Arocs)
       for(const m of b.matchAll(/(?:^|\s)(\d{1,2})\s*[:.)\-]\s*(\d{1,2}[ .]\d{3}|\d{3,6})(?!\d)/g)){const e=+m[1],v=num(m[2]);if(e>=1&&e<=6&&v>=1000&&v<=30000&&!ejes[e-1])ejes[e-1]=v}
+      // «1 8000 kg 2 8000 kg 3 13000 kg 13000 kg» (Arocs escaneado, 15 dic: el OCR pierde el «4»): si hay más masas con «kg»
+      // seguidas y las primeras son las ya leídas, la que sobra es la del eje siguiente
+      if(ejes.length&&!ejes.includes(undefined)){const ks=[...b.matchAll(/(?<![\d.])(\d{1,2}[ .]\d{3}|\d{3,6})\s*k[gq9]\b/gi)].map(m=>num(m[1]));
+        if(ks.length>ejes.length&&ks.length<=6&&ejes.every((v,k)=>ks[k]===v)&&ks.slice(ejes.length).every(v=>v>=1000&&v<=30000))return ks}
       if(!ejes.length||ejes.includes(undefined)){ // «1 9000 kg 2 11500 kg 3 7500 kg 4 - kg» (Mercedes): cada masa con su «kg», en orden;
         // una mal leída («92000») deja su eje vacío y no corre las demás al eje de antes (4 nov, Actros de Daniel)
         const ks=[...b.matchAll(/(?<![\d.])(\d{1,2}[ .]\d{3}|\d{3,6})\s*k[gq9]\b/gi)].map(m=>{const v=num(m[1]);return v>=1000&&v<=30000?v:{mal:m[1].replace(/\D/g,'')}});
@@ -3641,6 +3646,7 @@ const CocLector=(()=>{
       while(ejes.length&&ejes[ejes.length-1]==null)ejes.pop();
       return ejes.filter(v=>v!=null).length>=2?Array.from(ejes,v=>v==null?null:v):null};
     r.mmta_ejes=masasEje('16.2',r.mmta_total);
+    if(r.categoria&&/^NG?$/.test(r.categoria)&&r.mmta_total)r.categoria='N'+(r.mmta_total<=3500?1:r.mmta_total<=12000?2:3)+(r.categoria.endsWith('G')?'G':'');
     // las de matriculación/circulación (17.1 y 17.2), más bajas a veces que las técnicas: en el COP de Palfinger van estas
     // (Daniel, 13 nov: «las de menor valor», como en la placa; Scania 26000 / 10000-9500-9500 frente a 31000 / 10000-10500-10500)
     r.mma_total=kg(valor('17.1'),60000);r.mma_ejes=masasEje('17.2',r.mma_total);
@@ -3667,6 +3673,8 @@ const CocLector=(()=>{
     const i41=pos('4.1');
     const distDe=b=>{const dist=[];b=b.replace(/\(\d\)\s*(?=\d)/g,''); // «1-2: (1) 4170 mm»: (1) es la llamada a una nota
       for(const m of b.matchAll(/(?:^|\s)A?(\d)\s*[-–]\s*A?(\d)\s*[:=]?\s*(\d[ .]\d{3}|\d{3,5})(?!\d)/g)){const a=+m[1],v=num(m[3]);if(+m[2]===a+1&&a>=1&&a<=3&&enRango(v)&&!dist[a-1])dist[a-1]=v}
+      // «2-3 3490 ma 34 1350» (Arocs escaneado, 15 dic): el guion de «3-4» no sale; solo si son dos ejes seguidos
+      for(const m of b.matchAll(/(?:^|\s)A?([1-5])A?([2-6])\s*[:=]?\s*(\d[ .]\d{3}|\d{3,5})(?!\d)/g)){const a=+m[1],v=num(m[3]);if(+m[2]===a+1&&enRango(v)&&!dist[a-1]&&dist.length)dist[a-1]=v}
       // sin la pareja de ejes delante de cada distancia («A1-A2 A2-A3 A3-A4» y debajo «1795 4105 1400»): en orden
       if(!dist.length)[...b.replace(/(^|\s)A?\d\s*[-–]\s*A?\d(?=\s|$)/g,' ').matchAll(/(\d[ .]\d{3}|\d{3,5})(?!\d)/g)].map(m=>num(m[1])).filter(enRango).slice(0,3).forEach((v,k)=>dist[k]=v);
       return dist};
@@ -3681,13 +3689,21 @@ const CocLector=(()=>{
       if(i4<0)i4=T.findIndex(t=>/Distancia\s+entre\s+ejes|(^|\s)Wheelbase\b/i.test(t)&&!/^4\.1/.test(t));
       for(const t of T)if(/^4\.?\s/.test(t)&&/ejes|wheel|axle|radstand|achsabst|empattement/i.test(t)){const d=distDe(resto(t));if(d.filter(Boolean).length>1){dist=d;break}} // varios ejes en el punto 4: «4 Achsabstände 1-2 1750 mm 2-3 4000 mm 3-4 1350 mm» (Mercedes; encima va «4 Radstand 7100 mm», la suma)
       const v=i4<0?null:num(tras(T[i4])||(T[i4].includes(':')?'':T[i4].replace(/^.*?(Wheelbase|ejes)\b/i,'')));if(!dist[0]&&enRango(v))dist[0]=v}
+    // con varios ejes, el punto 4 (Radstand / distancia entre ejes) es la suma de las distancias (Mercedes: «4 Radstand 6500 mm»). Si
+    // no cuadra, la que tiene una cifra mal leída se arregla («3490» → 3400, 15 dic): solo si una sola cifra cambiada lo cuadra
+    {const i4=T.findIndex(t=>/^4\.?\s+(Radstand|Wheelbase|Distancia\s+entre\s+ejes|Empattement)\b/i.test(t)),R=i4<0?null:num(resto(T[i4]).replace(/^\D*/,''));
+      if(R&&R>=1000&&R<=20000&&dist.length>=2&&dist.every(v=>v)){const sum=dist.reduce((a,v)=>a+v,0);
+        if(sum!==R&&Math.abs(sum-R)<1000){const P={'9':'0','0':'9','8':'0','6':'0','5':'6','3':'8'},sol=[];
+          dist.forEach((v,k)=>{const t=String(v);for(let j=0;j<t.length;j++)for(const c of '0123456789'){if(c===t[j])continue;const w=+(t.slice(0,j)+c+t.slice(j+1));if(sum-v+w===R&&enRango(w))sol.push([k,w])}});
+          if(sol.length===1)dist[sol[0][0]]=sol[0][1];
+          else{const p=sol.filter(([k,w])=>{const a=String(dist[k]),b=String(w);return [...a].some((x,j)=>x!==b[j]&&P[x]===b[j])});if(p.length===1)dist[p[0][0]]=p[0][1]}}}}
     r.distancia_ejes=dist.length?Array.from(dist,v=>v===undefined?null:v):null;
     // límites del COC de un vehículo incompleto (5.1, 6.1, 7.1, 12.1 y 15): en el COP de Putzmeister van en la columna
     // «Homologación / CoC», como los pone la compañera («< 2213», «> 3680»; Daniel, 6 nov). Se busca la etiqueta (antes en la
     // línea que empieza por su número) y el número que la sigue; fuera de rango = mal leído: vacío. «(2600 para el transporte…)»
     // es una nota del COC español, no el dato
     const LIM={longitud_max:['5.1',/H\S{1,2}chst\s?zul\S{1,2}ssige\s+L\S{1,2}nge|Longitud\s+m[aá]xima\s+(?:admisible|autorizada)|Maximum\s+permissible\s+length|Longueur\s+maximale/i,3000,20000],
-      anchura_max:['6.1',/H\S{1,2}chst\s?zul\S{1,2}ssige\s+Breite|Anchura\s+m[aá]xima\s+(?:admisible|autorizada)|Maximum\s+permissible\s+width|Largeur\s+maximale/i,1500,2600],
+      anchura_max:['6.1',/H\S{1,3}chst\s?zu[li]\S{1,2}ssige\s+Breite|Anchura\s+m[aá]xima\s+(?:admisible|autorizada)|Maximum\s+permissible\s+width|Largeur\s+maximale/i,1500,2600],
       altura_max:['7.1',/H\S{1,2}chst\s?zul\S{1,2}ssige\s+H\S{1,2}he|Altura\s+m[aá]xima\s+(?:admisible|autorizada)|Maximum\s+permissible\s+height|Hauteur\s+maximale/i,1500,4500],
       voladizo_tras_max:['12.1',/\S{1,2}berhang\s+hinten|(?:M[aá]ximo\s+)?voladizo\s+trasero\s+(?:m[aá]ximo\s+)?admisible|Voladizo\s+trasero\s+m[aá]ximo|Maximum\s+(?:permissible\s+)?rear\s+overhang|Porte\S{0,2}\s?faux\s+arri\S{1,2}re\s+maxim/i,200,6000],
       masa_min:['15',/Mindestmasse\s+des\s+(?:Fahrzeug|vervo)|Masa\s+m[ií]nima\s+(?:admisible\s+)?del\s+veh[ií]culo\s+(?:complet|una\s+vez)|Minimum\s+mass\s+of\s+(?:the\s+)?(?:completed|vehic\S*\s+when\s+compl)|Masse\s+minimale\s+du\s+v/i,1000,40000]};
@@ -4296,7 +4312,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
   }catch(e){}
 // «Pregúntale a Claude» quitado (lo pidió Daniel, 25 oct); queda la versión bajo el inicio
-{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 15 dic, 13:42';$('#homeNote').after(v);}
+{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 15 dic, 13:55';$('#homeNote').after(v);}
 // COC compartido desde otra app del móvil (Archivos, Outlook, WhatsApp…: «Compartir» → COP). El service worker lo deja en la
 // caché «cop-compartido» y abre la app con ?compartido=N; aquí se recoge y sigue igual que «Añadir COC» desde el inicio
 async function recibirCompartido(){
