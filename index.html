@@ -131,7 +131,7 @@ details.sec>summary .count{color:inherit;opacity:.75}
 .ltdif.ok,.cjdif.ok{background:var(--ok-soft);color:var(--ok)} .ltdif.mal,.cjdif.mal{background:var(--warn-soft);color:var(--warn)}
 .ltsum{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;font-weight:600;font-size:14px;background:var(--warn-soft);color:var(--warn)}
 .ltsum[hidden]{display:none} .ltsum span{flex:1 1 12em} .ltsum button{border:1.5px solid var(--warn);background:var(--panel);color:var(--warn);border-radius:8px;padding:6px 12px;font:inherit;font-weight:700;cursor:pointer}
-.ltnota{flex-basis:100%;font-size:12px;color:var(--muted);margin:-2px 0 0}
+.ltnota{flex-basis:100%;font-size:12px;color:var(--muted);margin:-2px 0 0}.ltnota.bsupmal{color:var(--bad,#c0392b);font-weight:600}
 .pctc{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;border:1px dashed var(--line,#ccc);border-radius:12px;padding:8px 10px;margin-top:4px}.pctc .pctt{flex-basis:100%;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}.pctc .fld{flex:1 1 140px}.pctc input.t{width:100%}
 /* luces laterales del general como en Palfinger (23 nov) */
 .lattab{border:2px solid var(--accent);border-radius:16px;padding:10px 12px;margin:10px 0;background:var(--panel)}.lattab h4{margin:2px 0 4px;font-size:15px}.lattab>.ltnota{margin:4px 0}
@@ -940,6 +940,49 @@ function latMisma(){
   i.readOnly=on;i.classList.toggle('pilcop',on);
   const n=a.querySelector('.latmnota');if(on&&!n)a.insertAdjacentHTML('beforeend','<div class="pilnota latmnota">⧉ La misma que la luz de posición lateral</div>');else if(!on&&n)n.remove();
 }
+// 6.20 y 6.30 «Distancia del borde superior a la carrocería» (≤ 350 mm; la plantilla dice «Justificar técnicamente si no cumple»).
+// Daniel (15 dic): por las características del vehículo puede pasar de 350; si la medida pasa de 350 y él marca «Sí», en
+// «Observaciones» de la protección lateral va sola su justificación. Y (13:29) solo vale cuando el borde superior queda a 950 mm o
+// más del suelo (12.9.2 del R73). Esa altura no está en la plantilla: va en una casilla solo de la app debajo de 6.20/6.30
+// (state.bsupAlt por casilla; no va al Word), que sale cuando la medida pasa de 350. Si deja de cumplirse algo, se quita.
+// BSUP_JUST: el texto de Daniel «tal cual» (en dos líneas como en su captura: la nota y el punto 12.9.2). El espacio antes del
+// salto es para que, si toca la casilla (que no admite saltos), no se peguen las palabras.
+const BSUP_JUST='-(**) Protección lateral supera los ≤ 350 mm debido a la carrocería del vehículo que es imposible cumplir esa medida \n12.9.2. cuando el plano descrito en el punto 12.9 corte la estructura del vehículo a un nivel superior a 1,3 m del suelo, el borde superior del dispositivo estará situado por lo menos a 950 mm del suelo.';
+const bsupNorm=x=>String(x||'').replace(/\s+/g,' ').trim();
+function bsupFilas(){return [...document.querySelectorAll('#form .row')].filter(r=>{const t=r.querySelector('.ptxt');return t&&/^Distancia del borde superior a la carrocer/i.test(t.textContent.trim())&&r.querySelector('input.t[data-slot]')})}
+const bsupId=r=>r.querySelector('input.t[data-slot]').dataset.slot;
+const bsupV=r=>num(String(r.querySelector('input.t[data-slot]').value||'').replace(/[^\d.,]/g,''));
+const bsupAltTxt=r=>String((state.bsupAlt||{})[bsupId(r)]||'').trim();
+const bsupA=r=>{const x=bsupAltTxt(r);return x?num(x.replace(/[^\d.,]/g,'')):NaN};
+const bsupSi=r=>{const g=[...r.querySelectorAll('.grp')].pop();const si=g&&[...g.querySelectorAll('button')].find(b=>/^s[ií]$/i.test(b.textContent.trim()));return !!(si&&si.getAttribute('aria-pressed')==='true')};
+const bsupObs=()=>model.slots.find(s=>/^PROTECCI[OÓ]N LATERAL/.test(s.sec)&&s.label==='Observaciones'&&!s.hidden);
+function bsupJust(){if(TPL_ACT!=='prc'||!BSUP_JUST)return;
+  const obs=bsupObs();const fs=bsupFilas();if(!obs||!fs.length)return;
+  const hace=fs.some(r=>bsupV(r)>350&&bsupA(r)>=950&&bsupSi(r));
+  const k='s'+obs.id,cur=String(state.v[k]||''),ya=bsupNorm(cur).includes(bsupNorm(BSUP_JUST));let nv=null;
+  if(hace&&!ya)nv=(cur.trim()?cur.trim().replace(/[.\s]*$/,'.')+' ':'')+BSUP_JUST;
+  else if(!hace&&ya&&state.auto&&state.auto.bsup)nv=(cur.includes(BSUP_JUST)?cur.replace(BSUP_JUST,''):bsupNorm(cur).replace(bsupNorm(BSUP_JUST),'')).replace(/[ \t]{2,}/g,' ').trim();
+  if(nv!==null){state.v[k]=nv;state.auto=state.auto||{};state.auto.bsup=hace?1:0;
+    const i=document.querySelector(`[data-slot="${obs.id}"]`);if(i)i.value=nv;save()}
+  bsupNotas()}
+// debajo de 6.20 / 6.30: la casilla de la altura al suelo y qué pasa con la justificación (sin showMsg: subiría la pantalla arriba)
+function bsupNotas(){if(TPL_ACT!=='prc'||!BSUP_JUST)return;const obs=bsupObs();
+  const en=obs&&bsupNorm(state.v['s'+obs.id]).includes(bsupNorm(BSUP_JUST));
+  for(const r of bsupFilas()){const v=bsupV(r),a=bsupA(r),si=bsupSi(r),txt=bsupAltTxt(r);let box=r.querySelector('.bsupalt');
+    if(!(v>350)&&!txt){if(box)box.remove();continue}
+    if(!box){r.insertAdjacentHTML('beforeend','<div class="pctc bsupalt"><div class="pctt">Para la justificación</div><span class="fld stk"><label>Altura del borde superior al suelo (mm)</label><input class="t" data-bsupalt inputmode="decimal" autocomplete="off" placeholder="mm"></span><p class="ltnota" data-bsupn></p></div>');box=r.querySelector('.bsupalt')}
+    const i=box.querySelector('[data-bsupalt]');if(document.activeElement!==i&&i.value!==txt)i.value=txt;
+    const n=box.querySelector('[data-bsupn]'),am=fmtMm(a)+' mm';let t,mal=false;
+    if(!(v>350))t='La medida no pasa de 350: no hace falta justificación.';
+    else if(isNaN(a))t='Pasa de 350. Pon a qué altura del suelo queda el borde superior: con 950 mm o más, si marcas «Sí», la justificación va sola en «Observaciones». Esta altura no va al Word.';
+    else if(a<950){mal=true;t=`⚠ ${am} es menos de 950: la justificación no vale y no se pone en «Observaciones».`}
+    else if(!si)t=`${am} (950 o más): la justificación vale. Si marcas «Sí», va sola en «Observaciones».`;
+    else t=en?`📝 ${am} (950 o más) y «Sí»: la justificación va sola en «Observaciones» de la protección lateral (encima de 6.7).`:`${am} (950 o más) y «Sí».`;
+    n.textContent=t;n.classList.toggle('bsupmal',mal)}}
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-cb]')&&bsupFilas().includes(e.target.closest('.row')))setTimeout(bsupJust,0)});
+document.addEventListener('input',e=>{const t=e.target;if(!t.closest)return;
+  if(t.matches('[data-bsupalt]')){const r=t.closest('.row');state.bsupAlt=state.bsupAlt||{};const id=bsupId(r),x=t.value.trim();if(x)state.bsupAlt[id]=x;else delete state.bsupAlt[id];save();bsupJust();return}
+  const r=t.closest('.row');if(r&&t.dataset&&t.dataset.slot!==undefined&&bsupFilas().includes(r))setTimeout(bsupJust,0)});
 // % de marcado (8.9 trasero y 8.22 lateral) como en Palfinger (Daniel, 23 nov): se mete el ancho del vehículo o la longitud de la carrocería
 // y la longitud de las láminas (vale «1200+1300+…»), y el % sale solo. Esas dos medidas son solo de la app: al Word va el %, como siempre.
 const PCT_FILAS=[{k:'tr',re:/longitud acumulada de las marcas/i,base:'Ancho del vehículo (A)',de:/^Anchura total/,pn:'4.7'},
@@ -1025,7 +1068,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('[data-lat60]'))retur
   latPintar(true);latCalc();save();refresh();n.textContent='✓ Puesto en luces de posición: '+hecho.join(' / ')+'. d1, df y las alturas, mídelas.'});
 function extrasSync(){ // al cargar o cambiar el COP: qué botones están marcados
   document.querySelectorAll('[data-marcado]').forEach(b=>{const i=b.closest('.row').querySelector('input.t[data-slot]');b.setAttribute('aria-pressed',!!i&&i.value.trim()===MARCADO_SIEMPRE)});
-  latMisma();pctCalc();latCalc();
+  latMisma();pctCalc();latCalc();bsupNotas();
 }
 // 23 nov (Daniel): al marcarlo la app subía arriba del todo (el aviso de arriba se ponía a la vista); ahora no se mueve: lo dice la nota de la fila
 document.addEventListener('click',e=>{if(!e.target.closest('[data-latmisma]'))return;state.latMisma=!state.latMisma;latMisma();save();refresh()});
@@ -1292,7 +1335,9 @@ function setCb(cb,on,manual){
   g.forEach(o=>{const b=document.querySelector(`[data-cb="${o}"]`);if(b){const v=!!state.v['c'+o];b.setAttribute('aria-pressed',v);b.classList.toggle('auto',v&&!state.manual['c'+o])}});
 }
 function autoCumple(rowEl){
-  const r=rowModelFor(rowEl); if(!r||(!r.limit&&!r.qb))return;
+  const r=rowModelFor(rowEl); if(!r)return;
+  let coc; // masas sin límite en la plantilla: decide su columna «Homologación / CoC» (15 dic)
+  if(!r.limit&&!r.qb){coc=typeof cocCumpleFila==='function'?cocCumpleFila(rowEl):undefined;if(coc===undefined)return}
   // la columna «Nº» (cuántos dispositivos hay) no es una medida: no se compara con el límite
   const inputs=[...rowEl.querySelectorAll('input[data-slot]')].filter(i=>(model.slots[i.dataset.slot]||{}).ph!=='Nº');
   const vals=inputs.map(i=>i.value.trim()).filter(Boolean);
@@ -1301,7 +1346,7 @@ function autoCumple(rowEl){
   const si=bs.find(b=>/^s[ií]$/i.test(b.textContent.trim())), no=bs.find(b=>/^no$/i.test(b.textContent.trim()));
   if(!si||!no)return;
   if(bs.some(b=>state.manual['c'+b.dataset.cb]))return;
-  let res=vals.length?vals.map(v=>evalLimit(r.limit,v)):[null];
+  let res=coc!==undefined?[coc]:vals.length?vals.map(v=>evalLimit(r.limit,v)):[null];
   if(r.qb){ // q ≥ b eje por eje (Daniel lo autorizó el 13 oct): 680/680/460 con 560/560/310; si uno trae un solo valor vale para todos
     const [q,bb]=inputs.map(i=>i.value.trim().split('/').map(x=>num(x.replace(/[^\d.,-]/g,''))));
     const okq=inputs.length===2&&[...q,...bb].every(x=>!isNaN(x))&&(q.length===bb.length||q.length===1||bb.length===1);
@@ -2030,13 +2075,14 @@ function showCoc(data,fname){
     const sp=x=>x.replace(/\s/g,'').toUpperCase(),on=!cur||/^\W*(\(\s*\p{L}{1,3}\s*\))?\W*$/u.test(cur)||(/[*\p{L}]/u.test(cur)&&sp(nv).length>sp(cur).length&&sp(nv).startsWith(sp(cur)));
     rows.push({name,slot,nv,cur,on});
   }
+  if(typeof cocColFilas==='function')rows.push(...cocColFilas(data)); // columna «Homologación / CoC» de masas (15 dic)
   if(!rows.length){ask('COC leído',`<p>No he encontrado en «${esc(fname)}» datos nuevos para rellenar. Revisa que sea el COC del vehículo.</p>`,[['Cerrar','primary']]);return}
   const h=`<p>Datos encontrados en «${esc(fname)}». Revisa y desmarca lo que no quieras usar.</p>`+
     rows.map((r,i)=>`<label style="display:flex;gap:8px;align-items:baseline;padding:4px 0"><input type="checkbox" id="coc${i}" ${r.on?'checked':''}><span><b>${esc(r.name)}:</b> <span style="font-family:var(--f-mono)">${esc(r.nv)}</span>${r.cur?` <span style="color:var(--warn)">(ahora: ${esc(r.cur)})</span>`:''}</span></label>`).join('');
   ask('Rellenar desde el COC',h,[['Cancelar'],['Rellenar','primary',()=>{
     const lt0=LT?String(state.v['s'+LT.out]||''):'',ids=[];
     let n=0;rows.forEach((r,i)=>{if(document.getElementById('coc'+i).checked){state.v['s'+r.slot.id]=r.nv;ids.push(r.slot.id);n++}});
-    fillUI();
+    fillUI();if(typeof cocColCumple==='function'){cocColCumple();refresh()}
     if(LT&&lt0&&String(state.v['s'+LT.out]||'')!==lt0){ltMedidaSiVacia(lt0);ltDif();refresh()}
     save();
     const av=cocAvisosLong(lt0,ids);
@@ -2206,7 +2252,7 @@ document.head.insertAdjacentHTML('beforeend','<style>html[data-tpl="pal"] .grp{f
 const palRender0=render;
 render=function(){
   palRender0();
-  altPrep();
+  altPrep();cajPrep();
   if(TPL_ACT!=='pal')return;
   resPrep();
   document.querySelectorAll('img[data-rid^="pal:"]').forEach(i=>{i.src=PAL.esq[i.dataset.rid.slice(4)]||''});
@@ -2585,6 +2631,37 @@ document.addEventListener('input',e=>{if(TPL_ACT!=='pal')return;const t=e.target
   if(t.dataset&&t.dataset.rescalc!==undefined){state.res={...(state.res||{}),ml:t.value};resCalc();palCalc();save();refreshSoon();return}
   const s=PAL_MODEL&&PAL_MODEL.key.mlLA;if(s&&t.dataset&&t.dataset.slot===String(s.id))resCalc()});
 
+// 4.13 «Altura de la caja» del COP general (Daniel, 15 dic: «la calculadora para calcular la altura lateral de las cajas para hacer
+// la resta y que me dé exacto»): al lado de la casilla, «Calculadora (resta)» como la del marcado lateral de Palfinger: lo que marca
+// el metro arriba del lateral menos lo de abajo (3900-1300). El resultado va a la casilla mientras no escriba la exacta; si están
+// las dos, se comparan. La calculadora es solo de la app: al Word va la casilla, como siempre.
+function cajSlot(){if(TPL_ACT==='pal'||typeof model==='undefined'||!model)return null;
+  return model.slots.find(s=>!s.hidden&&/^MASAS/.test(s.sec)&&!s.rowLabel&&s.label==='Altura de la caja')||null}
+function cajPrep(){const s=cajSlot();if(!s)return;const i=document.querySelector(`[data-slot="${s.id}"]`);if(!i)return;const f=i.closest('.fld')||i;
+  if(!f.parentNode.querySelector('.cajbox')){
+    if(!f.querySelector('label'))f.insertAdjacentHTML('afterbegin',`<label for="${i.id}">Medición exacta</label>`);f.classList.add('stk');
+    f.insertAdjacentHTML('afterend',`<span class="fld stk cajbox"><label for="cajCalc">Calculadora (resta)</label><span class="altw"><input class="t" id="cajCalc" data-cajcalc inputmode="decimal" autocomplete="off" placeholder="p. ej. 3900-1300"><button type="button" class="altmas" data-cajop="-" aria-label="Restar (−)">−</button><button type="button" class="altmas cajmas" data-cajop="+" aria-label="Sumar (+)">+</button></span></span><div class="cajres ltdif" hidden></div><p class="ltnota cajnota">Del suelo a lo alto del lateral menos del suelo al piso de la caja. El resultado va a la altura de la caja.</p>`)}
+  const a=document.querySelector('[data-cajcalc]');if(a&&document.activeElement!==a)a.value=(state.caj&&state.caj.calc)||'';cajCalc()}
+function cajCalc(){const s=cajSlot(),box=document.querySelector('.cajres');if(!s||!box)return;
+  const t=(state.caj&&state.caj.calc)||'',x=resVal(t);
+  if(isNaN(x)||x<0){box.hidden=!String(t).trim();box.className='cajres ltdif mal';box.textContent=x<0?'⚠ Sale negativo: revisa los números':'⚠ Solo números, «−» y «+»';return}
+  const val=altFmt(x),cur=String(state.v['s'+s.id]||'').trim();state.auto=state.auto||{};const prev=state.auto.caj||'';
+  if(!cur||cur===prev){state.auto.caj=val;state.v['s'+s.id]=val;const i=document.querySelector(`[data-slot="${s.id}"]`);if(i&&i.value!==val){i.value=val;if(ROW_OF[s.id])autoCumple(ROW_OF[s.id])}}
+  const c=num(String(state.v['s'+s.id]||'').replace(/[^\d.,]/g,'')),d=Math.round((c-x)*10)/10,suya=state.v['s'+s.id]!==state.auto.caj;
+  box.hidden=false;box.className='cajres ltdif '+(!suya||d===0?'ok':'mal');
+  box.textContent=!suya?`= ${val} mm (va al Word mientras no escribas la exacta)`:d===0?`= ${val} mm · ✓ Coincide con la exacta`:`= ${val} mm · ⚠ No coincide con la exacta: ${d>0?'+':''}${altFmt(d)} mm`}
+document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('[data-cajop]'))e.preventDefault()}); // el teclado no se cierra
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-cajop]');if(!b)return;const i=document.querySelector('[data-cajcalc]');if(!i)return;
+  const op=b.dataset.cajop,v=i.value,a=i.selectionStart??v.length,z=i.selectionEnd??v.length,pre=v.slice(0,a).replace(/\s+$/,'');
+  if(!pre){i.focus();return}
+  if(/[+\-]$/.test(pre)){i.value=pre.slice(0,-1)+op+v.slice(z);const c=pre.length;i.focus();try{i.setSelectionRange(c,c)}catch(_){}i.dispatchEvent(new Event('input',{bubbles:true}));return}
+  i.value=pre+op+v.slice(z).replace(/^\s+/,'');const c=pre.length+1;i.focus();try{i.setSelectionRange(c,c)}catch(_){}
+  i.dispatchEvent(new Event('input',{bubbles:true}))});
+document.addEventListener('input',e=>{if(TPL_ACT==='pal')return;const t=e.target;
+  if(t.dataset&&t.dataset.cajcalc!==undefined){state.caj={...(state.caj||{}),calc:t.value};cajCalc();save();refreshSoon();return}
+  const s=cajSlot();if(s&&t.dataset&&t.dataset.slot===String(s.id))cajCalc()});
+document.head.insertAdjacentHTML('beforeend','<style>.cajbox .altmas.cajmas{background:transparent;color:var(--accent)}.cajnota{flex-basis:100%;margin:2px 0 0}</style>');
+
 // documento de masas en el 7.1 (Daniel, 27 oct): el de ELESA (Palfinger), el informe de pesada SGS/GMR, el de la ITV (escaneado)
 // o uno de «Tus pesajes» de la app. Pone la tara de cada eje y el nivel de combustible; el pedido de venta, la marca y el bastidor
 // solo si están vacíos (si el bastidor no es el del COP, avisa)
@@ -2682,8 +2759,9 @@ function putzLimpiar(v){
 // Word: lo de la compañera también se escribe, y la cabecera y el logo son los de Putzmeister
 const putzWrite0=writeDoc;
 writeDoc=function(){
-  if(!putzAct())return putzWrite0();
-  const ks=putzInfo(model).keep.filter(s=>!s.keep);ks.forEach(s=>{s.keep=true});
+  if(TPL_ACT!=='prc')return putzWrite0();
+  // en la general (15 dic) también va al Word la columna «Homologación / CoC» de masas cuando tiene algo (antes siempre vacía)
+  const P=putzInfo(model),ks=(putzAct()?P.keep:P.coc.map(x=>x[1]).filter(s=>String(state.v['s'+s.id]||'').trim())).filter(s=>!s.keep);ks.forEach(s=>{s.keep=true});
   try{return putzWrite0()}finally{ks.forEach(s=>{delete s.keep})}
 };
 // «Control COP»: en su plantilla los Sí/No llevan casilla aunque no se marque ninguno (en la general son texto); van en la primera celda
@@ -2704,13 +2782,14 @@ const putzFill0=fillUI;
 fillUI=function(){
   putzFill0();
   document.querySelectorAll('.putzcoc').forEach(e=>e.remove());
-  if(!putzAct()){plPintar();return}
+  if(!putzAct()){cocGenPintar();plPintar();return}
   const P=putzInfo(model),val=s=>String(state.v['s'+s.id]||'').trim(),f=$('#form');
   if(f)f.insertAdjacentHTML('afterbegin','<p class="putzcoc putzav"><b>Plantilla Putzmeister · LT80070-028 ED5.</b> Lo que puso tu compañera se queda tal cual. Si el COC dice otra cosa, se apunta en «Notas / Observaciones».</p>');
   const filas=new Map();
   for(const [t,h] of P.coc){const v=val(h),i=document.querySelector(`[data-slot="${t.id}"]`);if(!v||!i)continue;const r=i.closest('.row');if(!r)continue;
     if(!filas.has(r))filas.set(r,[]);filas.get(r).push((h.kind==='colon'?h.label+': ':'')+v)}
-  for(const [r,vs] of filas)r.insertAdjacentHTML('beforeend',`<p class="ltnota putzcoc">Homologación / CoC: <b>${esc(vs.join(' · '))}</b></p>`);
+  for(const [r,vs] of filas)r.insertAdjacentHTML('beforeend',`<p class="ltnota putzcoc">Homologación / CoC: <b>${esc(vs.join(' · '))}</b> <span class="cocest"></span></p>`);
+  cocEstados();
   const fs=P.firmas.filter(([,s])=>val(s)),fe=model.slots.find(s=>/^CONTROL COP/.test(s.sec)&&s.label==='Fecha'),fi=fe&&document.querySelector(`[data-slot="${fe.id}"]`);
   if(fs.length&&fi)fi.closest('.row').insertAdjacentHTML('beforebegin',`<p class="ltnota putzcoc" style="margin:6px 0">${fs.map(([n,s])=>esc(n)+': <b>'+esc(val(s))+'</b>').join(' · ')}</p>`);
   plPintar();
@@ -2780,6 +2859,57 @@ showCoc=function(data,fname){
     else showMsg(txt);
   }]]);
 };
+/* ---------- columna «Homologación / CoC» de masas también en el COP general (Daniel, 15 dic) ----------
+   «Como en los COP de Putzmeister que manda mi compañera, pero como ya no me lo va a mandar, lo hacemos nosotros»: al añadir el COC,
+   la columna CoC de masas y dimensiones se rellena como la pone ella (límites «< 12.1» voladizo trasero, «< 5.1» longitud, «< 4000»
+   altura, «< 6.1» anchura, «> 15» MOM; ejes y masas, el número del COC) y va al Word. Debajo de cada medida sale lo del COC (se puede
+   corregir) y si cumple. Con un límite («<» / «>») el Sí/No de Cumple se pone solo; vale llegar justo al límite, que es el máximo o
+   el mínimo admisible. Con un número (ejes, masas) solo se avisa si tu medida es distinta. Solo casillas vacías: lo que ya tenga la
+   columna no se toca. En Putzmeister, lo que pone la compañera también decide el Cumple. */
+const genAct=()=>TPL_ACT==='prc'&&!esPutz(state);
+const cocLimDe=v=>{const m=String(v||'').replace(/\s+/g,' ').match(/^\s*(<=|>=|<|>|≤|≥)\s*(\d[\d.,]*)/);if(!m)return null;
+  const x=num(m[2].replace(/\.(?=\d{3}\b)/g,''));return isNaN(x)?null:/^[<≤]/.test(m[1])?{max:x}:{min:x}};
+function cocTwin(id){const p=putzInfo(model).coc.find(([t])=>t.id===+id);return p?p[1]:null}
+// Cumple de una fila de masas con su columna CoC (autoCumple lo usa cuando la plantilla no escribe límite): undefined si la columna
+// está vacía (no se toca nada), null si falta tu medida, true/false si cumple. Con un número del COC vale ±3 %, lo que dice la
+// plantilla debajo de la tabla («podrán diferir de las declaradas en no más de un 3 %»)
+function cocCumpleFila(rowEl){if(TPL_ACT!=='prc'||!rowEl)return undefined;
+  const ps=putzInfo(model).coc.filter(([t,h])=>ROW_OF[t.id]===rowEl&&String(state.v['s'+h.id]||'').trim());if(!ps.length)return undefined;
+  const es=ps.map(([t,h])=>cocEstado(t,h)).filter(e=>e&&e.c);if(!es.length)return null;return es.every(e=>e.c==='ok')}
+// lo que se añade a «Rellenar desde el COC» en la general
+function cocColFilas(data){if(!genAct())return [];
+  const out=[],vacia=s=>!String(state.v['s'+s.id]||'').trim();
+  for(const x of putzLimites(data))if(vacia(x.slot))out.push({name:x.name,slot:x.slot,nv:x.nv,cur:'',on:true});
+  for(const [key,name,slot] of cocTargets()){const h=cocTwin(slot.id);if(!h||!vacia(h))continue;
+    const nv=cocValue(data,key);if(nv&&!/^null$/i.test(nv))out.push({name:name+' (columna Homologación / CoC)',slot:h,nv:nv.replace(/[^\d.,]/g,'')||nv,cur:'',on:true})}
+  return out}
+function cocColCumple(){if(TPL_ACT!=='prc')return;const hechas=new Set();
+  for(const [t,h] of putzInfo(model).coc){const r=ROW_OF[t.id];if(!r||hechas.has(r)||!String(state.v['s'+h.id]||'').trim())continue;hechas.add(r);autoCumple(r)}}
+const cocN=v=>{const t=String(v||'').replace(/(\d)\.(?=\d{3}\b)/g,'$1').match(/\d+(?:[.,]\d+)?/);return t?num(t[0]):NaN};
+const cocF=x=>String(Math.round(x*10)/10).replace('.',',');
+function cocEstado(t,h){const hv=String(state.v['s'+h.id]||'').trim(),tv=String(state.v['s'+t.id]||'').trim();if(!hv)return null;
+  const m=cocN(tv);if(isNaN(m))return {c:'',x:''};const l=cocLimDe(hv),u=/^(MMTA|MMTC|MMR|Tara|MOM)/.test(t.rowLabel||t.label)?' kg':' mm';
+  if(l){if(l.max!==undefined)return m<=l.max?{c:'ok',x:'✓ Cumple'}:{c:'mal',x:`⚠ No cumple: ${cocF(m-l.max)}${u} por encima`};
+    return m>=l.min?{c:'ok',x:'✓ Cumple'}:{c:'mal',x:`⚠ No cumple: ${cocF(l.min-m)}${u} por debajo`}}
+  const n=cocN(hv);if(isNaN(n))return {c:'',x:''};const d=m-n,sg=`${d>0?'+':'−'}${cocF(Math.abs(d))}${u}`;
+  return d===0?{c:'ok',x:'✓ Igual'}:Math.abs(d)<=Math.abs(n)*0.03?{c:'ok',x:`✓ ${sg} (dentro del 3 %)`}:{c:'mal',x:`⚠ ${sg}: más del 3 %`}}
+function cocEstados(){if(TPL_ACT!=='prc')return;const P=putzInfo(model);
+  document.querySelectorAll('.putzcoc .cocest').forEach(sp=>{const r=sp.closest('.row');const ps=P.coc.filter(([t])=>ROW_OF[t.id]===r);
+    const es=ps.map(([t,h])=>{const e=cocEstado(t,h);return e&&e.x?{...e,x:(ps.length>1?(t.label||'')+' ':'')+e.x}:null}).filter(Boolean);
+    sp.className='cocest '+(es.some(e=>e.c==='mal')?'mal':es.some(e=>e.c==='dif')?'dif':es.length?'ok':'');sp.textContent=es.map(e=>e.x).join(' · ')})}
+function cocGenPintar(){if(!genAct())return;const P=putzInfo(model),filas=new Map();
+  for(const [t,h] of P.coc){const r=ROW_OF[t.id];if(!r||!r.isConnected)continue;if(!filas.has(r))filas.set(r,[]);filas.get(r).push([t,h])}
+  for(const [r,ps] of filas){if(!ps.some(([,h])=>String(state.v['s'+h.id]||'').trim()))continue;
+    const un=ps.length===1;
+    r.insertAdjacentHTML('beforeend',`<div class="cocfila putzcoc"><span class="cocl">Homologación / CoC</span>${ps.map(([t,h])=>`<label class="cocin">${un?'':esc(t.label)}<input class="t" data-cocslot="${h.id}" autocomplete="off" inputmode="text" value="${esc(String(state.v['s'+h.id]||''))}" aria-label="Homologación / CoC ${esc(t.rowLabel||t.label)}${un?'':' '+esc(t.label)}"></label>`).join('')}<span class="cocest"></span></div>`)}
+  cocEstados()}
+document.addEventListener('input',e=>{const t=e.target;if(TPL_ACT!=='prc'||!t.dataset)return;
+  if(t.dataset.cocslot!==undefined){const id=+t.dataset.cocslot;state.v['s'+id]=t.value;const p=putzInfo(model).coc.find(([,h])=>h.id===id);
+    if(p&&ROW_OF[p[0].id]){const r=ROW_OF[p[0].id];if(cocCumpleFila(r)!==undefined)autoCumple(r);else if(state.autoC)/* columna vacía: el Sí/No que puso la app se quita */{const g=[...r.querySelectorAll('.grp')].pop();if(g)g.querySelectorAll('button').forEach(b=>{if(state.autoC[b.dataset.cb]&&state.v['c'+b.dataset.cb]&&!state.manual['c'+b.dataset.cb]){setCb(+b.dataset.cb,false,false);delete state.autoC[b.dataset.cb]}})}}
+    save();cocEstados();refreshSoon();return}
+  if(t.dataset.slot!==undefined)requestAnimationFrame(cocEstados)});
+document.head.insertAdjacentHTML('beforeend','<style>.cocfila{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:6px 0 2px;padding:6px 8px;border-radius:10px;background:color-mix(in srgb,var(--accent) 7%,transparent);font-size:12.5px}.cocfila .cocl{font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em;flex-basis:100%;opacity:.8}.cocfila .cocin{display:flex;align-items:center;gap:4px;font-size:12px}.cocfila input.t{width:6.2em;min-width:0;padding:5px 7px;font-size:14px}.cocest{font-weight:700;font-size:12.5px}.cocest.ok{color:var(--ok,#2e7d32)}.cocest.mal{color:var(--bad,#c62828)}.cocest.dif{color:var(--warn,#b26a00)}</style>');
+
 // COP nuevo de Putzmeister desde el COC: además de lo de siempre, la columna CoC con los mismos valores (como hace la compañera)
 function putzNuevoCoc(st,found,data){
   const twin=new Map(putzInfo(model).coc.map(([t,h])=>[t.id,h]));
@@ -3324,7 +3454,7 @@ const cocFound=(data,t)=>conModelo(t==='pal'?{tpl:'pal'}:vacio(),()=>cocTargets(
 async function nuevoConCoc(data,t){
   if(t==='pal'){try{await palCargar()}catch(e){showMsg(e.message||String(e),true);return}}
   const found=cocFound(data,t),st=t==='pal'||t==='putz'?{...vacio(),tpl:t}:vacio();found.forEach(x=>{st.v['s'+x.slot.id]=x.v});
-  if(t==='putz')putzNuevoCoc(st,found,data);
+  if(t!=='pal')putzNuevoCoc(st,found,data); // la general también lleva la columna «Homologación / CoC» de masas (15 dic)
   abrirEstado(st,nuevoCur('coc'));
   showMsg(`COP nuevo${t==='pal'?' de Palfinger':t==='putz'?' de Putzmeister':''} con ${found.length} datos del COC. Revisa la identificación y sigue con las medidas.`);
 }
@@ -4166,7 +4296,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
   }catch(e){}
 // «Pregúntale a Claude» quitado (lo pidió Daniel, 25 oct); queda la versión bajo el inicio
-{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 11 dic, 13:04';$('#homeNote').after(v);}
+{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 15 dic, 13:42';$('#homeNote').after(v);}
 // COC compartido desde otra app del móvil (Archivos, Outlook, WhatsApp…: «Compartir» → COP). El service worker lo deja en la
 // caché «cop-compartido» y abre la app con ?compartido=N; aquí se recoge y sigue igual que «Añadir COC» desde el inicio
 async function recibirCompartido(){
@@ -5888,16 +6018,41 @@ const MedirCinta=(()=>{
       add('Final de la cabina al inicio de caja','cab','ic',slotGen('','Distancia desde final de la cabina al inicio de caja'));
       add('Longitud de la caja','ic','fc',slotGen('','Longitud de la caja'));
     }
-    const P=st().p;
-    for(const c of L){const a=numDe(P[c.a]),b=numDe(P[c.b]);c.v=isNaN(a)||isNaN(b)?NaN:Math.abs(a-b);
+    const P=st().p,R=raras();
+    for(const c of L){const a=numDe(P[c.a]),b=numDe(P[c.b]);c.mal=R[c.a]||R[c.b]?(R[c.a]?c.a:c.b):'';c.v=isNaN(a)||isNaN(b)||c.mal?NaN:Math.abs(a-b);
       c.el=c.extra?document.querySelector(c.extra):c.slot?document.querySelector(`[data-slot="${c.slot.id}"]`):null;
       c.ya=c.el?String(c.el.value||'').trim():''}
     return L}
-  // la cinta tiene que ir en orden: el frontal y la trasera en los extremos y los ejes de delante a atrás
-  function avisos(){const P=st().p,v=k=>numDe(P[k]),out=[],ej=nEjes();
-    const fr=v('fr'),tr=v('tr');if(isNaN(fr)||isNaN(tr))return out;const s=tr>fr?1:-1;
-    let ant=fr;for(let i=1;i<=ej;i++){const x=v('e'+i);if(isNaN(x))continue;if((x-ant)*s<=0)out.push(`El eje ${i} no queda detrás del ${i===1?'frontal':'eje '+(i-1)}: revisa las lecturas.`);ant=x}
-    for(const p of PUNTOS()){if(/^(fr|tr)$/.test(p.k))continue;const x=v(p.k);if(!isNaN(x)&&((x-fr)*s<0||(x-tr)*s>0))out.push(`«${p.n}» queda fuera del camión (antes del frontal o después de la trasera).`)}
+  // la cinta tiene que ir en orden: el frontal y la trasera en los extremos y los ejes de delante a atrás.
+  // 15 dic (Daniel): el eje 3 llegó como «667» (entre 3240 y 8010; la cinta marca 667 cm = 6670 mm, o el dictado se comió un 0)
+  // y las cotas salían con ese número (2-3 = 2573, 3-4 = 7343). Ahora la lectura que no cuadra sale en rojo en su punto, con la que
+  // seguramente es (×10 si la cinta se leyó en cm) para ponerla con un toque, y las cotas que salen de ella no se pasan al COP.
+  // Cuál es la mala: la que se queda fuera de la serie más larga en orden (frontal, ejes, trasera).
+  function raras(){const P=st().p,v=k=>numDe(P[k]),ej=nEjes(),R={};
+    const fr=v('fr'),tr=v('tr');let s=!isNaN(fr)&&!isNaN(tr)&&tr!==fr?(tr>fr?1:-1):0;
+    const cad=['fr',...Array.from({length:ej},(_,i)=>'e'+(i+1)),'tr'].filter(k=>!isNaN(v(k)));
+    if(!s&&cad.length>=2){let up=0;for(let i=1;i<cad.length;i++)up+=Math.sign(v(cad[i])-v(cad[i-1]));s=up>=0?1:-1}
+    if(!s||cad.length<2)return R;
+    // serie más larga en orden; a igualdad, la que deja fuera menos puntos de los extremos
+    const n=cad.length,L=Array(n).fill(1),A=Array(n).fill(-1);
+    for(let i=0;i<n;i++)for(let j=0;j<i;j++)if((v(cad[i])-v(cad[j]))*s>0&&L[j]+1>L[i]){L[i]=L[j]+1;A[i]=j}
+    let b=0;for(let i=1;i<n;i++)if(L[i]>=L[b])b=i;const ok=new Set();for(let i=b;i>=0;i=A[i])ok.add(cad[i]);
+    const nom=k=>k==='fr'?'del frontal':k==='tr'?'de la trasera':'del eje '+k.slice(1);
+    const sug=(x,lo,hi)=>{for(const y of [x*10,x*100,Math.round(x/10)]){if(y>0&&(isNaN(lo)||(y-lo)*s>0)&&(isNaN(hi)||(hi-y)*s>0))return y}return null};
+    for(let i=0;i<n;i++){const k=cad[i];if(ok.has(k))continue;
+      let a=i-1;while(a>=0&&!ok.has(cad[a]))a--;let z=i+1;while(z<n&&!ok.has(cad[z]))z++;
+      const lo=a>=0?v(cad[a]):NaN,hi=z<n?v(cad[z]):NaN,pos=[];
+      if(a>=0&&(v(k)-lo)*s<=0)pos.push(`queda antes ${nom(cad[a])} (${fmt(lo)})`);
+      if(z<n&&(hi-v(k))*s<=0)pos.push(`queda detrás ${nom(cad[z])} (${fmt(hi)})`);
+      R[k]={msg:pos.join(' y ')||'no cuadra con las demás',sug:sug(v(k),lo,hi)}}
+    // los demás puntos (caja, cabina, depósitos…) tienen que caer entre el frontal y la trasera
+    const f0=ok.has('fr')?fr:NaN,t0=ok.has('tr')?tr:NaN;
+    if(!isNaN(f0)&&!isNaN(t0))for(const p of PUNTOS()){if(/^(fr|tr|e\d)$/.test(p.k))continue;const x=v(p.k);if(isNaN(x))continue;
+      if((x-f0)*s<0||(x-t0)*s>0)R[p.k]={msg:'queda fuera del camión (antes del frontal o después de la trasera)',sug:sug(x,f0,t0)}}
+    return R}
+  function avisos(){const out=[];
+    const R=Object.keys(raras());
+    if(R.length)out.push(`${R.length===1?'Hay una lectura que no cuadra':'Hay '+R.length+' lecturas que no cuadran'} (${R.map(nombre).join(', ')}): está en rojo arriba. Las cotas que salen de ${R.length===1?'ella':'ellas'} no se pasan al COP hasta que ${R.length===1?'la corrijas':'las corrijas'}.`);
     return out}
   // ---------- leer el número de la cinta en la foto ----------
   // Se hace la foto con la plomada en el centro: vale el número más cercano al centro. Las cintas llevan los centímetros
@@ -5977,17 +6132,21 @@ const MedirCinta=(()=>{
 #cintaVer .vi img{display:block;max-width:100vw;max-height:calc(100vh - 110px)}#cintaVer .mira{position:absolute;top:0;bottom:0;border-left:2px solid #ff1744}
 #cintaVer .pto{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border:3px solid #ff1744;border-radius:50%}
 #cintaVer .vl{padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#222;font-size:16px;text-align:center}
-#cintaDlg .leyendo{font-size:12.5px;color:#1565c0;grid-column:1/-1}`;
+#cintaDlg .leyendo{font-size:12.5px;color:#1565c0;grid-column:1/-1}
+#cintaDlg .cp.mal{background:#fff5f5}#cintaDlg .cp input.mal{border-color:#d32f2f;background:#ffebee;color:#b71c1c;font-weight:700}
+#cintaDlg .cmal{grid-column:1/-1;font-size:13.5px;line-height:1.4;color:#b71c1c}#cintaDlg .cmal button{margin:6px 0 0;display:block;border:0;background:#d32f2f;color:#fff;border-radius:10px;padding:8px 14px;font-weight:700;font-size:14.5px}
+#cintaDlg td.v.mal{color:#c62828;font-size:13px}`;
   let verOp=false;
   function abrir(){if(putz())return;st();
     if(!document.getElementById('cintaCss')){const s=document.createElement('style');s.id='cintaCss';s.textContent=CSS;document.head.appendChild(s)}
     let d=document.getElementById('cintaDlg');if(!d){d=document.createElement('div');d.id='cintaDlg';document.body.appendChild(d)}
     verOp=verOp||PUNTOS().some(p=>p.op&&st().p[p.k]);pintar();document.documentElement.style.overflow='hidden'}
   function cerrar(){const d=document.getElementById('cintaDlg');if(d)d.remove();document.documentElement.style.overflow=''}
-  function filaPunto(p){const P=st().p,F=FOTOS[p.k];
-    let h=`<div class="cp${p.op?' op':''}" data-ck="${p.k}"><div class="cn"><b>${esc(p.n)}</b>${p.d?`<span>${esc(p.d)}</span>`:''}</div>
-      <input inputmode="numeric" enterkeyhint="next" placeholder="mm" value="${esc(P[p.k]||'')}" class="${F&&F.est?F.est:''}" aria-label="${esc(p.n)}: lectura de la cinta en mm">
+  function filaPunto(p,R){const P=st().p,F=FOTOS[p.k],M=R&&R[p.k];
+    let h=`<div class="cp${p.op?' op':''}${M?' mal':''}" data-ck="${p.k}"><div class="cn"><b>${esc(p.n)}</b>${p.d?`<span>${esc(p.d)}</span>`:''}</div>
+      <input inputmode="numeric" enterkeyhint="next" placeholder="mm" value="${esc(P[p.k]||'')}" class="${M?'mal':F&&F.est?F.est:''}" aria-label="${esc(p.n)}: lectura de la cinta en mm">
       <button type="button" class="mic${DIC&&DIC.k===p.k?' on':''}" title="Dictar la lectura" aria-label="Dictar la lectura en ${esc(p.n)}">🎤</button>`;
+    if(M)h+=`<div class="cmal">⚠ ${esc(fmt(numDe(P[p.k])))} no cuadra: ${esc(M.msg)}.${M.sug?` ¿La cinta marcaba ${esc(fmt(numDe(P[p.k])))}${M.sug>numDe(P[p.k])?' cm':''}? Seguramente son <b>${M.sug} mm</b>. <button type="button" data-sug="${M.sug}">Poner ${M.sug}</button>`:' Revísala.'}</div>`;
     if(F&&F.leyendo)h+=`<div class="leyendo">Leyendo el número de la cinta en el móvil…</div>`;
     if(F&&F.url){const n=F.nums||[],L=lectura(F),r=F.regla;
       h+=`<div class="cf"><button type="button" class="fi" data-ver aria-label="Ver la foto y marcar la plomada"><img alt="" src="${F.url}">${F.W?`<i class="mira" style="left:${F.px/F.W*100}%"></i>`:''}</button>
@@ -5996,23 +6155,24 @@ const MedirCinta=(()=>{
         <br><span style="color:#666">Raya roja = plomada. Si no cae ahí, toca la foto.</span></div></div>`}
     return h+'</div>'}
   function pintar(){const d=document.getElementById('cintaDlg');if(!d)return;const sc=d.querySelector('.cz')?d.querySelector('.cz').scrollTop:0;
-    const ps=PUNTOS(),base=ps.filter(p=>!p.op),op=ps.filter(p=>p.op),L=cotas(),av=avisos(),hay=L.filter(c=>!isNaN(c.v)&&c.el);
+    const ps=PUNTOS(),base=ps.filter(p=>!p.op),op=ps.filter(p=>p.op),L=cotas(),av=avisos(),hay=L.filter(c=>!isNaN(c.v)&&c.el),R=raras(),fp=p=>filaPunto(p,R);
     let h=`<div class="cz"><header><b>📏 Medir con cinta</b><button type="button" data-cx>Cerrar</button></header>
     <div class="ci">Estira la cinta en el suelo a lo largo del camión, de punta a punta. En cada punto baja la plomada y apunta lo que marca la cinta (en mm): escríbelo, toca 🎤 en el punto, o díctalas todas seguidas. La app resta. Da igual si el 0 está delante o detrás.</div>
     <button type="button" class="dicall${DIC&&!DIC.k?' on':''}" data-dicall>${DIC&&!DIC.k?'⏹ Parar el dictado':'🎤 Dictar las lecturas'}</button>${DIC&&!DIC.k?`<div class="dicoye">${DIC.oye?esc(DIC.oye):'Te escucho… di «frontal, cero; eje uno, mil cuatrocientos; eje dos, cinco mil cuatrocientos; trasera…»'}</div>`:''}
     <div class="ejes">Ejes: <button type="button" data-ej="-1" aria-label="Un eje menos">−</button><b>${nEjes()}</b><button type="button" data-ej="1" aria-label="Un eje más">+</button></div>
-    <h4>Lecturas de la cinta (mm)</h4>${base.map(filaPunto).join('')}
-    <button type="button" class="mas" data-op>${verOp?'▾ Menos puntos':'▸ Más puntos (cabina, depósitos'+(pal()?', estabilizador, volteo':'')+')'}</button>${verOp?op.map(filaPunto).join(''):''}
+    <h4>Lecturas de la cinta (mm)</h4>${base.map(fp).join('')}
+    <button type="button" class="mas" data-op>${verOp?'▾ Menos puntos':'▸ Más puntos (cabina, depósitos'+(pal()?', estabilizador, volteo':'')+')'}</button>${verOp||op.some(p=>R[p.k])?op.map(fp).join(''):''}
     ${av.map(a=>`<div class="av">⚠ ${esc(a)}</div>`).join('')}
-    <h4>Cotas que salen</h4><table>${L.map(c=>`<tr><td>${esc(c.n)}<small>${esc(nombre(c.a))} → ${esc(nombre(c.b))}</small></td><td class="v">${isNaN(c.v)?'—':fmt(c.v)+' mm'}</td><td class="ya">${!isNaN(c.v)&&c.ya?(numDe(c.ya)===Math.round(c.v)?'✓ ya está':'En el COP: '+esc(c.ya)):''}</td></tr>`).join('')}</table>
+    <h4>Cotas que salen</h4><table>${L.map(c=>`<tr><td>${esc(c.n)}<small>${esc(nombre(c.a))} → ${esc(nombre(c.b))}</small></td><td class="v${c.mal?' mal':''}">${c.mal?'⚠ revisa':isNaN(c.v)?'—':fmt(c.v)+' mm'}</td><td class="ya">${!isNaN(c.v)&&c.ya?(numDe(c.ya)===Math.round(c.v)?'✓ ya está':'En el COP: '+esc(c.ya)):''}</td></tr>`).join('')}</table>
     </div><div class="pie"><div><button type="button" class="no" data-cx>Cerrar</button><button type="button" class="ok" data-pasar ${hay.length?'':'disabled'}>Pasar ${hay.length||''} al COP</button></div></div>`;
     d.innerHTML=h;d.querySelector('.cz').scrollTop=sc}
   const nombre=k=>{const p=PUNTOS().find(x=>x.k===k);return p?p.n.replace(/^Centro del e/,'E').replace(/^Centro del /,'').replace(/ \(.*\)$/,''):k};
   function escribir(el,v){el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));el.classList.add('dic-ok');setTimeout(()=>el.classList.remove('dic-ok'),2600)}
-  function pasar(){const L=cotas().filter(c=>!isNaN(c.v)&&c.el);let n=0,cam=[];
+  function pasar(){const T=cotas(),L=T.filter(c=>!isNaN(c.v)&&c.el),no=T.filter(c=>c.mal&&c.el);let n=0,cam=[];
     for(const c of L){const v=fmt(c.v);if(c.ya===v)continue;if(c.ya)cam.push(`${c.n}: ${c.ya} → ${v}`);escribir(c.el,v);n++}
     guardar();cerrar();
-    showMsg(n?`Puestas ${n} cotas de la cinta en el COP.${cam.length?' Cambiadas: '+cam.join('; ')+'.':''}`:'Las cotas ya estaban en el COP.')}
+    showMsg((n?`Puestas ${n} cotas de la cinta en el COP.${cam.length?' Cambiadas: '+cam.join('; ')+'.':''}`:'Las cotas ya estaban en el COP.')+
+      (no.length?` Sin pasar (lectura que no cuadra): ${no.map(c=>c.n).join(', ')}.`:''),!!no.length)}
   function ponLectura(k){const F=FOTOS[k],L=F&&lectura(F);if(!L)return;st().p[k]=String(L.mm);F.est=L.est;guardar()}
   async function foto(k){pedirFoto(async blob=>{if(FOTOS[k]&&FOTOS[k].url)URL.revokeObjectURL(FOTOS[k].url);
     const F=FOTOS[k]={url:URL.createObjectURL(blob),leyendo:1};pintar();
@@ -6031,15 +6191,21 @@ const MedirCinta=(()=>{
   const llano=t=>String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
   // «mil cuatrocientos» → 1400, «5.400» / «5 400» → 5400, «1,5 metros» → 1500
   function aNum(t){t=llano(t).replace(/(\d)[.\s](?=\d{3}\b)/g,'$1').trim();
-    let m=t.match(/^(\d+(?:[.,]\d+)?)\s*(m|metros?|cm|centimetros?|mm|milimetros?)?\b/);
-    if(m){let v=+m[1].replace(',','.');const u=m[2]||'';if(/^m(etro)?/.test(u)&&!/^mm|^mil/.test(u))v*=1000;else if(/^c/.test(u))v*=10;return {v:Math.round(v),n:m[0].length}}
-    const ws=t.split(/\s+/);let tot=0,cur=0,usados=0,hay=false;
+    let m=/^\d+\s+mil\b/.test(t)?null:t.match(/^(\d+(?:[.,]\d+)?)\s*(m|metros?|cm|centimetros?|mm|milimetros?)?\b/);
+    if(m){let v=+m[1].replace(',','.');const u=m[2]||'';if(/^m(etro)?/.test(u)&&!/^mm|^mil/.test(u))v*=1000;else if(/^c/.test(u))v*=10;
+      else if(!u&&/[.,]/.test(m[1])&&v<30)v*=1000; // «6,670» o «6,67» sin unidad: metros (la cinta no marca décimas de mm)
+      return {v:Math.round(v),n:m[0].length}}
+    const ws=t.split(/\s+/);let tot=0,cur=0,usados=0,hay=false,sueltas=[];
     for(let i=0;i<ws.length;i++){const w=ws[i];
       if(w==='y'&&hay&&NUMW[ws[i+1]]!==undefined){usados++;continue}
-      if(w==='mil'){cur=(cur||1)*1000;tot+=cur;cur=0;usados++;hay=true;continue}
-      if(NUMW[w]!==undefined){cur+=NUMW[w];usados++;hay=true;continue}
+      if(w==='mil'){cur=(cur||1)*1000;tot+=cur;cur=0;usados++;hay=true;sueltas=null;continue}
+      if(NUMW[w]!==undefined){cur+=NUMW[w];usados++;hay=true;if(sueltas)NUMW[w]<10?sueltas.push(NUMW[w]):sueltas=null;continue}
+      if(/^\d+$/.test(w)&&hay&&!sueltas){cur+=+w;usados++;continue} // «seis mil 670», «6 mil 670»
+      if(/^\d+$/.test(w)&&!hay&&ws[i+1]==='mil'){cur=+w;usados++;hay=true;sueltas=null;continue}
       break}
-    if(!hay)return null;return {v:tot+cur,n:ws.slice(0,usados).join(' ').length}}
+    if(!hay)return null;
+    if(sueltas&&sueltas.length>=3)return {v:+sueltas.join(''),n:ws.slice(0,usados).join(' ').length}; // cifra a cifra: «seis seis siete cero»
+    return {v:tot+cur,n:ws.slice(0,usados).join(' ').length}}
   const ORD={primer:1,primero:1,segundo:2,tercer:3,tercero:3,cuarto:4,quinto:5};
   const ALIAS=[[/^(frontal|parte delantera|delantera|frente del (camion|vehiculo)|principio del (camion|vehiculo)|inicio del (camion|vehiculo)|delante)/,'fr'],
     [/^(trasera|parte trasera|final del (camion|vehiculo)|fin del (camion|vehiculo)|detras|atras)/,'tr'],
@@ -6087,6 +6253,7 @@ const MedirCinta=(()=>{
     if(t.closest('[data-op]')){verOp=!verOp;pintar();return}
     const ej=t.closest('[data-ej]');if(ej){st().ejes=Math.max(2,Math.min(pal()?5:4,nEjes()+ +ej.dataset.ej));guardar();pintar();return}
     const row=t.closest('[data-ck]');if(!row)return;const k=row.dataset.ck;
+    const sg=t.closest('[data-sug]');if(sg){st().p[k]=sg.dataset.sug;guardar();pintar();marcar([k]);return}
     if(t.closest('.mic')){dictar(k);return}
     if(t.closest('.cam')){foto(k);return}
     if(t.closest('[data-ver]')){ver(k);return}});
