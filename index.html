@@ -4063,7 +4063,7 @@ async function enderezar(fo){ // los lienzos (una o dos páginas) que se pasan a
   hs.forEach(h=>h.escaneo=true);return hs;
 }
 // ---------- COC escaneado o en foto leído por Google (25 oct, Daniel: «Prepara las dos») ----------
-let COC_GOOGLE=null,COC_N=0,COC_NOMBRE='';
+let COC_GOOGLE=null,COC_N=0,COC_NOMBRE='',COC_TARDE=null;
 const cocGoogleSi=()=>typeof FotoPunto!=='undefined'&&!!FotoPunto.iaClave()&&navigator.onLine!==false;
 // el cero tachado (Ø) de algunas letras de máquina (COC de Isuzu, 19 nov): el lector lo toma por un 8 («11000» → «1808»).
 // En la imagen ya en blanco y negro se busca cada letra con dos huecos en diagonal (el 8 los tiene uno encima del otro)
@@ -4201,7 +4201,14 @@ async function cocRepasar(n,pags,its0,g){ // el lector del móvil repasa lo que 
   for(const [key,name] of cocTargets()){const a=cocValue(g,key),b=cocValue(l,key);if(a||!b||/^null$/i.test(b))continue;
     if(Array.isArray(key)){if(!Array.isArray(g[key[0]]))g[key[0]]=[];g[key[0]][key[1]]=l[key[0]][key[1]]}else g[key]=l[key];mas.push(name)}
   {const d=$('#dlg'),t=d&&!d.hidden&&d.querySelector('[data-cocrep]')?$('#dlgT').textContent.trim():'';
-    if(mas.length&&t==='COC leído'){COC_HOME=true;showCoc(g,COC_NOMBRE)}else if(mas.length&&t==='Rellenar desde el COC')showCoc(g,COC_NOMBRE)}
+    if(mas.length&&t==='COC leído'){COC_HOME=true;showCoc(g,COC_NOMBRE)}else if(mas.length&&t==='Rellenar desde el COC')showCoc(g,COC_NOMBRE)
+    // 15 dic (Daniel, COC Arocs: «no me ha rellenado la variante ni la categoría»): Google contesta en segundos y el repaso tarda
+    // casi un minuto; si ya había pulsado «Rellenar», lo que añadía el repaso se perdía. Ahora, con el COP abierto, sale otra vez
+    // el panel solo con lo nuevo (en cuanto no haya otra ventana abierta)
+    else if(mas.length&&!t){const nom=COC_NOMBRE,tpl=TPL_ACT;let n=0;
+      const ir=()=>{if(nom!==COC_NOMBRE||TPL_ACT!==tpl||document.documentElement.dataset.vista!=='cop')return;
+        if(!$('#dlg').hidden){if(++n<120)setTimeout(ir,1000);return}
+        COC_TARDE=mas;showCoc(g,nom)};ir()}}
   for(const [key,name] of cocTargets()){if(mas.includes(name))continue;const a=cocValue(g,key),b=cocValue(l,key);if(!a||!b||/^null$/i.test(b))continue;
     (cocNorm(a)===cocNorm(b)?igual:difs).push({name,a,b})}
   const d=$('#dlg'),abierto=d&&!d.hidden&&d.querySelector('[data-cocrep]');
@@ -4284,7 +4291,9 @@ readCoc=async function(files){
 };
 // en los paneles del COC leído de una foto, avisar de que hay que revisar cada dato
 const _askI=ask;ask=function(t,h,b){
-  if(COC_GOOGLE&&/^(COC leído|Rellenar desde el COC)$/.test(t))h=`<p class="pickno"><b>Leído por Google</b> (con tu clave). Comprueba cada dato con el COC.${COC_GOOGLE._dudas?` Google tiene dudas: ${esc(COC_GOOGLE._dudas)}`:''}</p><p class="pickno cocrep" data-cocrep>El lector del móvil lo va a repasar y marcará con ⚠ lo que lea distinto…</p>`+h;
+  if(COC_TARDE&&/^(COC leído|Rellenar desde el COC)$/.test(t)){const m=COC_TARDE;COC_TARDE=null;
+    return _askI(t,`<p class="pickno"><b>El lector del móvil ha terminado el repaso</b> y ha leído datos que Google no leyó (${esc(m.join(', '))}). Compruébalos con el COC.</p>`+h,b)}
+  if(COC_GOOGLE&&/^(COC leído|Rellenar desde el COC)$/.test(t))h=`<p class="pickno"><b>Leído por Google</b> (con tu clave). Comprueba cada dato con el COC.${COC_GOOGLE._dudas?` Google tiene dudas: ${esc(COC_GOOGLE._dudas)}`:''}</p><p class="pickno cocrep" data-cocrep>El lector del móvil lo va a repasar, marcará con ⚠ lo que lea distinto y añadirá lo que Google no haya leído…</p>`+h;
   else if(COC_FOTO&&/^(COC leído|Rellenar desde el COC)$/.test(t))h='<p class="pickno"><b>Leído de una foto:</b> comprueba cada dato antes de rellenar; desmarca los que estén mal. En el bastidor se confunden a veces la S y el 5, la B y el 8.</p>'+h;
   if(COC_FICHA&&/^(COC leído|Rellenar desde el COC)$/.test(t))h='<p class="pickno"><b>Es la ficha técnica (tarjeta ITV), no el COC:</b> trae casi los mismos datos. El tipo, la variante y la versión salen de la casilla D.2.</p>'+h;
   if(COC_HOJA&&/^(COC leído|Rellenar desde el COC)$/.test(t))h='<p class="pickno"><b>No es el COC:</b> es la hoja de emisiones de CO2. Solo trae el bastidor, la categoría, la MMTA y el modelo; lo demás tiene que venir del COC.</p>'+h;
@@ -4312,7 +4321,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
   }catch(e){}
 // «Pregúntale a Claude» quitado (lo pidió Daniel, 25 oct); queda la versión bajo el inicio
-{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 15 dic, 13:55';$('#homeNote').after(v);}
+{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 15 dic, 14:34';$('#homeNote').after(v);}
 // COC compartido desde otra app del móvil (Archivos, Outlook, WhatsApp…: «Compartir» → COP). El service worker lo deja en la
 // caché «cop-compartido» y abre la app con ?compartido=N; aquí se recoge y sigue igual que «Añadir COC» desde el inicio
 async function recibirCompartido(){
