@@ -956,7 +956,7 @@ const bsupAltTxt=r=>String((state.bsupAlt||{})[bsupId(r)]||'').trim();
 const bsupA=r=>{const x=bsupAltTxt(r);return x?num(x.replace(/[^\d.,]/g,'')):NaN};
 const bsupSi=r=>{const g=[...r.querySelectorAll('.grp')].pop();const si=g&&[...g.querySelectorAll('button')].find(b=>/^s[ií]$/i.test(b.textContent.trim()));return !!(si&&si.getAttribute('aria-pressed')==='true')};
 const bsupObs=()=>model.slots.find(s=>/^PROTECCI[OÓ]N LATERAL/.test(s.sec)&&s.label==='Observaciones'&&!s.hidden);
-function bsupJust(){if(TPL_ACT!=='prc'||!BSUP_JUST)return;
+function bsupJust(){if(typeof TPL_ACT==='undefined'||TPL_ACT!=='prc'||!BSUP_JUST)return;
   const obs=bsupObs();const fs=bsupFilas();if(!obs||!fs.length)return;
   const hace=fs.some(r=>bsupV(r)>350&&bsupA(r)>=950&&bsupSi(r));
   const k='s'+obs.id,cur=String(state.v[k]||''),ya=bsupNorm(cur).includes(bsupNorm(BSUP_JUST));let nv=null;
@@ -966,7 +966,7 @@ function bsupJust(){if(TPL_ACT!=='prc'||!BSUP_JUST)return;
     const i=document.querySelector(`[data-slot="${obs.id}"]`);if(i)i.value=nv;save()}
   bsupNotas()}
 // debajo de 6.20 / 6.30: la casilla de la altura al suelo y qué pasa con la justificación (sin showMsg: subiría la pantalla arriba)
-function bsupNotas(){if(TPL_ACT!=='prc'||!BSUP_JUST)return;const obs=bsupObs();
+function bsupNotas(){if(typeof TPL_ACT==='undefined'||TPL_ACT!=='prc'||!BSUP_JUST)return;const obs=bsupObs();
   const en=obs&&bsupNorm(state.v['s'+obs.id]).includes(bsupNorm(BSUP_JUST));
   for(const r of bsupFilas()){const v=bsupV(r),a=bsupA(r),si=bsupSi(r),txt=bsupAltTxt(r);let box=r.querySelector('.bsupalt');
     if(!(v>350)&&!txt){if(box)box.remove();continue}
@@ -4321,7 +4321,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
   }catch(e){}
 // «Pregúntale a Claude» quitado (lo pidió Daniel, 25 oct); queda la versión bajo el inicio
-{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 15 dic, 14:34';$('#homeNote').after(v);}
+{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 16 dic, 09:31';$('#homeNote').after(v);}
 // COC compartido desde otra app del móvil (Archivos, Outlook, WhatsApp…: «Compartir» → COP). El service worker lo deja en la
 // caché «cop-compartido» y abre la app con ?compartido=N; aquí se recoge y sigue igual que «Añadir COC» desde el inicio
 async function recibirCompartido(){
