@@ -3542,8 +3542,10 @@ const CocLector=(()=>{
   const vinDe=t=>{for(const w of String(t||'').toUpperCase().match(/\b[A-Z0-9]{17}\b/g)||[]){const v=w.replace(/O|Q/g,'0').replace(/I/g,'1');if(VIN.test(v))return v}return null};
   // etiquetas del COC en inglés (van sin «:»); el OCR cambia alguna letra, por eso son flexibles
   // y en alemán (Mercedes, MAN): «0.1 Fabrikmarke (Firmenname des Herstellers) Mercedes-Benz»
-  const EN={'0.1':/^\W*(Make|Fabrikmarke|Marca)\b[^)]*\)?/i,'0.2.1':/^\W*(Commercial\s+name|Handelsbezeichnung|\S?enominaci[oó]n(es)?\s+comercial)\S*/i,'0.4':/^(Vehicle\s+cat|Fahrzeugklasse)\S*/i,'0.10':/^.*?(number|nummer)\b/i};
+  const EN={'0.1':/^\W*(Make|Fabrikmarke|Marca)\b[^)]*\)?/i,'0.2.1':/^\W*(Commercial\S{0,2}\s+name|Handelsbezeichnung|\S?enominaci[oó]n(es)?\s+comercial)\S*/i,'0.4':/^(Veh\S{1,3}e\s+cat\S*|Fahrzeugklasse)\S*/i,'0.10':/^.*?(number|nummer)\b/i};
   const NUMERICO=/^1[678]\./;
+  // ejes con ordinales en inglés: «1st 9000 2nd 9000 3rd 13000 4th 13000» (Iveco, 22 dic; el OCR lee «Ist», «lIst», «4h») → «1: 9000 …»
+  const ORD=t=>t.replace(/(^|\s)(?:[lI1|]{1,2}st|2nd|3rd|([4-6])t?h)(?=\s+[\d-])/g,(m,a,d)=>a+(d||{s:'1',n:'2',r:'3'}[m.trim().slice(-2,-1)])+': ');
   const MARCAS=['ISUZU','IVECO','SCANIA','VOLVO','RENAULT','MERCEDES-BENZ','MITSUBISHI','NISSAN','TOYOTA','FORD','HINO','LECITRAILER','SCHMITZ','KRONE','PALFINGER','PUTZMEISTER'];
   function sinDosPuntos(n,t){ // dato de una línea sin «:»: «0.1 Make (trade name of manufacturer) Fuso» → «Fuso»
     if(t.includes(':'))return '';
@@ -3552,9 +3554,11 @@ const CocLector=(()=>{
       const m=r.match(/(\d{1,2}[ .]\d{3}|\d{2,6})(?!.*\d)\s*(k[gq9]\b.*|[^\d\s]{1,2})?$/i);return m?m[1]:/(^|\s)[-–—]\s*(k[gq9]\b.*)?$/i.test(r)?'-':''}
     const m=EN[n]&&r.match(EN[n]);return m?r.slice(m[0].length).trim():'';
   }
-  const HOMOL=/\be\s?\d{1,2}\s?\*\s?\d{2,4}\/\d{1,4}(?:\*\d{2,4}\/\d{1,4})?\s?\*\s?\d{2,6}\s?\*\s?\d{1,3}\b/i;
+  // «e4*KS18/858*00032*01» (Fuso, 22 dic: reglamento 2018/858 con letras delante); el OCR lee a veces «+» por «*» (Iveco)
+  const HOMOL=/\be\s?\d{1,2}\s?[*+]\s?[A-Z]{0,3}\d{2,4}\/\d{1,4}(?:\*\d{2,4}\/\d{1,4})?\s?[*+]{1,2}\s?\d{2,6}\s?[*+]{1,2}\s?\d{1,3}\b/i;
+  const homolLimpia=h=>h.replace(/\s/g,'').replace(/[*+]+/g,'*');
   // si el número del campo no se lee (pasa en fotos con tablas), se busca por el texto de la etiqueta (COC en español)
-  const ETIQ={'0.1':[/\bMarca\b|raz[oó]n\s+social\s+del\s+fabricante|\bMake\s*\W{0,3}\(\s*Trade\s+name/i],'0.2':[/(^|\s)Tipo\s*:/i],'0.2.1':[/\S?enominaci[oó]n(es)?\s+comercial|Commercial\s+name|Handelsbezeichnung/i],'0.4':[/Categor[ií]a\s+del\s+veh/i],
+  const ETIQ={'0.1':[/\bMarca\b|raz[oó]n\s+social\s+del\s+fabricante|\bMake\s*\W{0,3}\(\s*Trade\s+name/i],'0.2':[/(^|\s)Tipo\s*:/i],'0.2.1':[/\S?enominaci[oó]n(es)?\s+comercial|Commercial\s+name|Handelsbezeichnung/i],'0.4':[/Categor[ií]a\s+del\s+veh|(?:^|\s)Veh\S{1,3}e\s+category\b/i],
     '0.10':[/identificaci[oó]n\s+del\s+veh[ií]culo\s*:|Veh\S{0,2}cle\s+identification\s+n\S{0,2}mber/i,/Localizaci|Location/i],
     '16.1':[/m[aá]xima\s+en\s+carga\s+t[eé]cnicamente/i,/prevista/i],'16.2':[/admisible\s+en\s+cada\s+eje/i,/prevista|grupo/i],
     '16.4':[/admisible\s+del\s+conjunto|Technically\s+perm\S*\s+maximum\s+mass\b(?!\s+on)|maximum\s+mass\s+of\s+the\s+combination/i,/prevista|Intended|registration|service/i],
@@ -3569,7 +3573,9 @@ const CocLector=(()=>{
     const pos=n=>{const re=new RegExp('^'+n.replace(/\./g,'\\.')+'\\.?\\s');let i=T.findIndex(t=>re.test(t));
       // el 0.1 sin la palabra de la marca es otro punto mal leído («6.1 Maximum permissible width» leído «0.1 …», Isuzu 19 nov)
       if(i>=0&&n==='0.1'&&!/Mak|Mar[ck]|Fabrik|Trade|raz[oó]n|fabricante|manufact|Hersteller/i.test(T[i])&&ETIQ[n]){const [si,no]=ETIQ[n],j=T.findIndex(t=>si.test(t)&&!(no&&no.test(t)));if(j>=0)i=j}
-      if(i<0&&ETIQ[n]){const [si,no]=ETIQ[n];i=T.findIndex(t=>si.test(t)&&!(no&&no.test(t)))}return i};
+      if(i<0&&ETIQ[n]){const [si,no]=ETIQ[n];i=T.findIndex(t=>si.test(t)&&!(no&&no.test(t)))}
+      if(i<0&&n==='35')i=T.findIndex(t=>/^35\.?$/.test(t)); // «35.» sola en su línea (COC Fuso en inglés, 22 dic)
+      return i};
     const bloque=i=>{if(i<0)return [];const b=[T[i]];for(let k=i+1;k<T.length&&k<=i+5&&!esAncla(T[k])&&!(/\p{L}{4}/u.test(T[k])&&!/^\s*(Varia|Versi)/i.test(T[k])&&k>i+3);k++)b.push(T[k]);return b};
     const valor=n=>{const i=pos(n);if(i<0)return null;let v=tras(T[i])||sinDosPuntos(n,T[i]);
       let j=i+1;if(!v&&NUMERICO.test(n)&&T[j]&&T[j+1]&&/^\W{0,2}\p{L}?\W{0,2}$/u.test(T[j]))j++; // en medio, una letra suelta del rayado («m»)
@@ -3582,6 +3588,8 @@ const CocLector=(()=>{
     if(r.marca&&/^\S{4,}$/.test(r.marca)){const u=r.marca.toUpperCase(),dis=(a,b)=>{let p=[...Array(b.length+1).keys()];
         for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q}return p[b.length]};
       const m=MARCAS.find(x=>x.length>=5&&x!==u&&dis(u,x)===1);if(m)r.marca=m}
+    // «0.1. Make (trade name of IVECO» y debajo «manufacturer)» (Iveco, 22 dic): la marca va en medio de la etiqueta
+    if(r.marca&&/^\(?manufact\S*\)?$/i.test(r.marca)){const i=pos('0.1'),m=i>=0?T[i].match(/trade\s+name\s+of\s+([^\s()]+)\s*$/i):null;r.marca=m?m[1]:null}
     const i02=pos('0.2'),b2=bloque(i02).join('\n');
     // «Tipo:» en la línea de encima del 0.2, que va en la de «Variante» (Lecitrailer)
     const a2=i02>0?T.slice(Math.max(0,i02-2),i02).filter(t=>!esAncla(t)).join('\n'):'';
@@ -3591,7 +3599,7 @@ const CocLector=(()=>{
     // los tres en una línea: «TYPE / VARIANTE / VERSION L.2018.858.006 / 39E01ZAAAZB1THB / 3MACF»
     const tvv=b2.match(/(?:Tipo|Typ|Type)\s*\/\s*Varia\S*\s*\/\s*Versi\S*\s*:?\s*([^\s\/:]+)\s*\/\s*([^\s\/:]+)\s*\/\s*([^\s\/:]+)/i);
     if(tvv){r.tipo=tvv[1];r.variante=tvv[2];r.version=tvv[3]}else{
-    r.tipo=kv(/(?:^|\s)(?:Tipo|Type|Typ)\s*:\s*([^\s:]+)/i)||kv(new RegExp('(?:^|\\s)(?:[Tt]ipo|[Tt]yp\\w?)\\s+'+COD,'m'))||tipoAntes()||
+    r.tipo=kv(/(?:^|\s)(?:Tipo|Type|Typ)\s*:\s*([^\s:]+)/i)||kv(/(?:^|\s)(?:Tipo|Type|Typ)\s+([A-Z0-9][A-Z0-9\-\/.]{2,})\s+Varia/)||kv(new RegExp('(?:^|\\s)(?:[Tt]ipo|[Tt]yp\\w?)\\s+'+COD,'m'))||tipoAntes()||
       (b2&&!/^\S+\s+(Varia|Versi)/i.test(b2)?(tras(b2.split('\n')[0]).split(/\s+/)[0]||null):null); // lo de «Variante:» no es el tipo
     r.variante=kv(/Varia(?:nte|nt)\s*:\s*([^\s:]+)/i)||kv(new RegExp('[Vv]aria(?:nte|nt)\\s+'+COD.replace('{2,}','{1,}'),'m')); // también de dos («90», Isuzu)
     r.version=kv(/(?:Versi[oó]n|Version)\s*:\s*([^\s:]+)/i)||kv(new RegExp('[Vv]ersi(?:[oó]n|on)\\s+'+COD,'m'))}
@@ -3604,7 +3612,8 @@ const CocLector=(()=>{
     // «NG» (15 dic, Arocs escaneado: el OCR se come el 3 de «N3G»): la cifra de la N sale de la masa máxima, más abajo
     const vin=(valor('0.10')||'').replace(/\s/g,'').match(VIN);
     const vinTodo=T.find(t=>/identificaci|VIN|identification/i.test(t)&&VIN.test(t.replace(/\s/g,' ')));
-    r.bastidor=vin?vin[0]:vinTodo?vinTodo.match(VIN)[0]:vinDe(valor('0.10'))||vinDe((T.find(t=>/identificaci|VIN|identi\S*\s+number/i.test(t)&&vinDe(t)))||'');
+    r.bastidor=vin?vin[0]:vinTodo?vinTodo.match(VIN)[0]:vinDe(valor('0.10'))||vinDe((T.find(t=>/identificaci|VIN|identi\S*\s+number/i.test(t)&&vinDe(t)))||'')
+      ||vinDe((T.join(' ').toUpperCase().match(/\b[A-Z0-9]{17}\b/g)||[]).filter(w=>(w.match(/\d/g)||[]).length>=4).join(' ')); // si no, el del pie de las páginas («Seite 1 / TYBFEB01CLDD36200», Fuso 22 dic)
     if(r.bastidor){ // el bastidor sale más veces (pie de cada página «Seite 2 / W1T…», hojas de CO2): cifra a cifra, lo que se lea más veces
       const b=r.bastidor,vs=[b];
       for(const t of T){const u=t.toUpperCase().replace(/\s+/g,'');for(let i=u.indexOf(b.slice(0,3));i>=0;i=u.indexOf(b.slice(0,3),i+1)){
@@ -3618,7 +3627,7 @@ const CocLector=(()=>{
     const i10=Math.max(pos('0.10'),pos('0.11'));let h=null;
     for(let k=Math.max(0,i10);k<T.length&&!h;k++){const m=T[k].match(HOMOL);if(m)h=m[0]}
     if(!h){const m=T.join('\n').match(HOMOL);if(m)h=m[0]}
-    r.homologacion=h?h.replace(/\s/g,'').replace(/\*2018\/85\d\*/,'*2018/858*').replace(/\*2007\/4\d\*/,'*2007/46*'):null; // el OCR cambia a veces la última cifra del reglamento
+    r.homologacion=h?homolLimpia(h).replace(/\*2018\/85\d\*/,'*2018/858*').replace(/\*2007\/4\d\*/,'*2007/46*'):null; // el OCR cambia a veces la última cifra del reglamento
     const kg=(v,max)=>{const n=num(v);return n!==null&&n<=max?n:null}; // fuera de rango = mal leído: mejor vacío
     r.mmta_total=kg(valor('16.1'),60000);
     const ejesDe=b=>{const ejes=[];b=b.replace(/(^|\s)[B8][O0]{3}(?=\s*k)/g,'$18000').replace(/(?<=\d)[Oo](?=[\dO]*\s*k[gq9])/g,'0'); // «B000 kg» = 8000 (Arocs)
@@ -3635,7 +3644,11 @@ const CocLector=(()=>{
         const ns=[...b.matchAll(/(\d{1,2}[ .]\d{3}|\d{3,6})(?!\d)/g)].map(m=>{const v=num(m[1]);return v>30000&&/^\d{4,5}49$/.test(m[1])?Math.floor(v/100):v}).filter(v=>v>=1000&&v<=30000);ejes.length=0;ejes.push(...ns.slice(0,6))} // «800049»: el OCR lee así «8000 kg»
       return ejes};
     const masasEje=(n,total)=>{const i162=pos(n);if(i162<0)return null;
-      const b=[resto(T[i162]),...bloque(i162).slice(1)];let ejes=ejesDe(b.join(' '));const pv=previa(i162);
+      const b=[resto(T[i162]),...bloque(i162).slice(1)];
+      // con ordinales, la lista sigue mientras haya «4th 13000» aunque haya texto en medio (Iveco)
+      if(ORD(b.join(' '))!==b.join(' '))for(let k=i162+b.length;k<T.length&&k<=i162+8&&!esAncla(T[k]);k++)if(ORD(T[k])!==T[k])b.push(T[k]);
+      for(let k=0;k<b.length;k++)b[k]=ORD(b[k]);
+      let ejes=ejesDe(b.join(' '));const pv=previa(i162);
       if(pv&&(ejes.length<2||ejes.includes(undefined)))ejes=ejesDe([pv,...b].join(' '));
       // la mal leída se saca del total si sale y sus cifras están en lo leído («92000» → 28000 − 11500 − 7500 = 9000)
       const mal=ejes.filter(v=>v&&typeof v==='object');
@@ -3646,6 +3659,8 @@ const CocLector=(()=>{
       while(ejes.length&&ejes[ejes.length-1]==null)ejes.pop();
       return ejes.filter(v=>v!=null).length>=2?Array.from(ejes,v=>v==null?null:v):null};
     r.mmta_ejes=masasEje('16.2',r.mmta_total);
+    // la máxima nunca pasa de la suma de los ejes: «35099 kg» por 3500 (Fuso escaneado, 22 dic) es mal leída, mejor vacía
+    if(r.mmta_total&&r.mmta_ejes&&r.mmta_ejes.every(v=>v)&&r.mmta_total>1.3*r.mmta_ejes.reduce((a,v)=>a+v,0))r.mmta_total=null;
     if(r.categoria&&/^NG?$/.test(r.categoria)&&r.mmta_total)r.categoria='N'+(r.mmta_total<=3500?1:r.mmta_total<=12000?2:3)+(r.categoria.endsWith('G')?'G':'');
     // las de matriculación/circulación (17.1 y 17.2), más bajas a veces que las técnicas: en el COP de Palfinger van estas
     // (Daniel, 13 nov: «las de menor valor», como en la placa; Scania 26000 / 10000-9500-9500 frente a 31000 / 10000-10500-10500)
@@ -3697,16 +3712,21 @@ const CocLector=(()=>{
           dist.forEach((v,k)=>{const t=String(v);for(let j=0;j<t.length;j++)for(const c of '0123456789'){if(c===t[j])continue;const w=+(t.slice(0,j)+c+t.slice(j+1));if(sum-v+w===R&&enRango(w))sol.push([k,w])}});
           if(sol.length===1)dist[sol[0][0]]=sol[0][1];
           else{const p=sol.filter(([k,w])=>{const a=String(dist[k]),b=String(w);return [...a].some((x,j)=>x!==b[j]&&P[x]===b[j])});if(p.length===1)dist[p[0][0]]=p[0][1]}}}}
+    // el resto de las distancias en otra columna, con las parejas en una línea y los datos en la de abajo: «23 34» y «3145 1380»
+    // (Iveco escaneado, 22 dic: tras «4.1 Axle spacing 1-2 1875» solo salía la 1-2)
+    if(dist.length===1&&dist[0]&&r.mmta_ejes&&r.mmta_ejes.length>=3){const k=T.findIndex(t=>/(?:^|\s)2\s*[-–]?\s*3\s+3\s*[-–]?\s*4(?:\s|$)/.test(t));
+      const m=k>=0&&T[k+1]?T[k+1].match(/^\W*(\d{3,5})\s+(\d{3,5})(?!\d)/):null;
+      if(m&&enRango(+m[1])&&enRango(+m[2])){dist[1]=+m[1];if(r.mmta_ejes.length>=4)dist[2]=+m[2]}}
     r.distancia_ejes=dist.length?Array.from(dist,v=>v===undefined?null:v):null;
     // límites del COC de un vehículo incompleto (5.1, 6.1, 7.1, 12.1 y 15): en el COP de Putzmeister van en la columna
     // «Homologación / CoC», como los pone la compañera («< 2213», «> 3680»; Daniel, 6 nov). Se busca la etiqueta (antes en la
     // línea que empieza por su número) y el número que la sigue; fuera de rango = mal leído: vacío. «(2600 para el transporte…)»
     // es una nota del COC español, no el dato
-    const LIM={longitud_max:['5.1',/H\S{1,2}chst\s?zul\S{1,2}ssige\s+L\S{1,2}nge|Longitud\s+m[aá]xima\s+(?:admisible|autorizada)|Maximum\s+permissible\s+length|Longueur\s+maximale/i,3000,20000],
-      anchura_max:['6.1',/H\S{1,3}chst\s?zu[li]\S{1,2}ssige\s+Breite|Anchura\s+m[aá]xima\s+(?:admisible|autorizada)|Maximum\s+permissible\s+width|Largeur\s+maximale/i,1500,2600],
-      altura_max:['7.1',/H\S{1,2}chst\s?zul\S{1,2}ssige\s+H\S{1,2}he|Altura\s+m[aá]xima\s+(?:admisible|autorizada)|Maximum\s+permissible\s+height|Hauteur\s+maximale/i,1500,4500],
-      voladizo_tras_max:['12.1',/\S{1,2}berhang\s+hinten|(?:M[aá]ximo\s+)?voladizo\s+trasero\s+(?:m[aá]ximo\s+)?admisible|Voladizo\s+trasero\s+m[aá]ximo|Maximum\s+(?:permissible\s+)?rear\s+overhang|Porte\S{0,2}\s?faux\s+arri\S{1,2}re\s+maxim/i,200,6000],
-      masa_min:['15',/Mindestmasse\s+des\s+(?:Fahrzeug|vervo)|Masa\s+m[ií]nima\s+(?:admisible\s+)?del\s+veh[ií]culo\s+(?:complet|una\s+vez)|Minimum\s+mass\s+of\s+(?:the\s+)?(?:completed|vehic\S*\s+when\s+compl)|Masse\s+minimale\s+du\s+v/i,1000,40000]};
+    const LIM={longitud_max:['5.1',/H\S{1,2}chst\s?zul\S{1,2}ssige\s+L\S{1,2}nge|Longitud\s+m[aá]xima\s+(?:admisible|autorizada)|Max(?:imum)?\.?\s+permissible\s+length|Longueur\s+maximale/i,3000,20000],
+      anchura_max:['6.1',/H\S{1,3}chst\s?zu[li]\S{1,2}ssige\s+Breite|Anchura\s+m[aá]xima\s+(?:admisible|autorizada)|Max(?:imum)?\.?\s+permissible\s+width|Largeur\s+maximale/i,1500,2600],
+      altura_max:['7.1',/H\S{1,2}chst\s?zul\S{1,2}ssige\s+H\S{1,2}he|Altura\s+m[aá]xima\s+(?:admisible|autorizada)|Max(?:imum)?\.?\s+permissible\s+height|Hauteur\s+maximale/i,1500,4500],
+      voladizo_tras_max:['12.1',/\S{1,2}berhang\s+hinten|(?:M[aá]ximo\s+)?voladizo\s+trasero\s+(?:m[aá]ximo\s+)?admisible|Voladizo\s+trasero\s+m[aá]ximo|Maximum\s+(?:permissible\s+)?rear\s+overhang|Max(?:imum)?\s+(?:permissible\s+)?rear(?=\s+\d{3,4}(?:\s|$))|Porte\S{0,2}\s?faux\s+arri\S{1,2}re\s+maxim/i,200,6000],
+      masa_min:['15',/Mindestmasse\s+des\s+(?:Fahrzeug|vervo)|Masa\s+m[ií]nima\s+(?:admisible\s+)?del\s+veh[ií]culo\s+(?:complet|una\s+vez)|Minimum\s+mass\s+of\s+(?:the\s+)?(?:completed|veh\S*\s+when\s+compl|veh\S*(?=\s+\d{3,5}(?:\s|$)))|Masse\s+minimale\s+du\s+v/i,1000,40000]};
     const soloNum=/^\s*\(?\s*(?:mm|kg)?\s*\)?\s*[:\-]?\s*\d{1,2}[ .]?\d{3}\s*(?:mm|kg)?\s*$/i;
     // dos en una fila con los datos al final, en el mismo orden (DAF): «5.1 Longitud máxima admisible 6.1 Anchura máxima admisible 12311 mm 2550 mm»
     const fl={};
@@ -3718,19 +3738,33 @@ const CocLector=(()=>{
       T.forEach((t,i)=>{if(re.test(t))cand.push(i)});cand.sort((x,y)=>ini.test(T[y])-ini.test(T[x]));
       for(const i of cand){const m=T[i].match(re),sig=T[i+1]&&soloNum.test(T[i+1])?' '+T[i+1]:'';
         const v=(T[i].slice(m.index+m[0].length)+sig).match(/^\D{0,40}?(\d{1,2}[ .]\d{3}|\d{3,5})(?!\d)/);
-        if(!v||/\(\s*$/.test(v[0].slice(0,-v[1].length)))continue;const n=num(v[1]);if(n!==null&&n>=a&&n<=z){r[k]=n;break}}}
+        if(!v||/\(\s*$/.test(v[0].slice(0,-v[1].length))){
+          // el dato solo en la línea de encima («1820» y debajo «12.1 Maximum permissible rear overhang», Fuso 22 dic)
+          if(!v&&i>0&&soloNum.test(T[i-1])&&!/\d/.test(T[i].slice(m.index+m[0].length))){const n=num(T[i-1]);if(n!==null&&n>=a&&n<=z){r[k]=n;break}}
+          continue}
+        const n=num(v[1]);if(n!==null&&n>=a&&n<=z){r[k]=n;break}}}
+    // la etiqueta en otra línea y el dato junto al número: «5.1 5765 mm 61 2550 mn 7.1 permissible 4000 mm» (COC Fuso en inglés,
+    // 22 dic: debajo «permissible length permissible width»)
+    for(const [k,[cod,,a,z]] of Object.entries(LIM)){if(r[k]!==null||k==='masa_min')continue;
+      const re=new RegExp('(?:^|\\s)'+cod.replace('.','\\.?')+'\\.?\\s+(?:\\p{L}+\\s+)?(\\d{1,2}[ .]?\\d{3})\\.?\\s*m[mn]\\b','u');
+      for(const t of T){const m=t.match(re);if(m){const n=num(m[1]);if(n>=a&&n<=z){r[k]=n;break}}}}
+    // «5765 mm 6.1 2550 mm …» con el «5.1» en la línea de abajo
+    if(r.longitud_max===null){const t=T.find(t=>/^\d{4,5}\s*m[mn]\s+6\.?1\s+\d{4}/.test(t));const n=t?num(t):null;if(n>=3000&&n<=20000)r.longitud_max=n}
     // neumáticos (punto 35), para la plantilla de Palfinger: por eje la primera combinación, «1: 385/65R22.5 - 160 K / 22.5x11.75»
     // → medida «385/65R 22.5» e índice de carga y velocidad «160K» (así los escribe Daniel; la letra siempre K, aunque el COC diga L)
     const nd=[],ni=[],i35=pos('35');
-    if(i35>=0){const b=[resto(T[i35])];for(let k=i35+1;k<T.length&&k<=i35+12&&!esAncla(T[k]);k++)b.push(T[k]);
+    if(i35>=0){const b=[resto(T[i35])];for(let k=i35+1;k<T.length&&k<=i35+12&&(!esAncla(T[k])||/^\d{2}[.,:]\d\W*x\s*\d/i.test(T[k]));k++)b.push(T[k]); // «22.5 x 9.00» es la llanta, no el punto 22
       // cada medida con lo que la sigue hasta la siguiente: el eje va delante («1:», «A1») o, si no se lee, es el siguiente;
       // el índice, sencillo o gemelo: «160 K», «164/- K» o «-/150 K» (MAN), «164/--, K» (Scania, tras la llanta)
-      const t=b.join(' '),ms=[...t.matchAll(/\d{3}\s*\/\s*\d{2,3}\s*Z?R\s*\d{2}(?:[.,]\d)?/g)];let e=-1;
+      // «195/75 R 16C» (ligeros; el OCR lee a veces «1€C»); «107/105 R 16 x 5» no es una medida (índice y llanta)
+      const t=ORD(b.join(' ')).replace(/(\d{2})\s+-\s+(?=Z?R\s*\d)/g,'$1 ').replace(/(R\s*1)€(?=C)/g,'$16').replace(/(R\s*1\d)€/g,'$1C').replace(/(R\s*1\d)0(?=\s+\d{2,3}\s*\/)/g,'$1C'),ms=[...t.matchAll(/\d{3}\s*\/\s*\d{2}\s*Z?R\s*\d{2}(?:[.,]\d|C(?![A-Za-z]))?/g)];let e=-1;
       ms.forEach((m,k)=>{const antes=t.slice(Math.max(0,m.index-8),m.index),des=t.slice(m.index+m[0].length,k+1<ms.length?ms[k+1].index:t.length);
         const ej=antes.match(/(?:^|\s)(A?)([1-6])\s*([:.)]?)\s*$/);e=ej&&(ej[1]||ej[3]||!/\d\s*$/.test(antes.slice(0,-2)))?+ej[2]-1:e+1;if(e>5||nd[e])return;
-        nd[e]=m[0].replace(/\s+/g,'').replace(',','.').replace(/R(\d)/,'R $1');
-        const ix=des.match(/^[\s\-–,]*(?:\d{2}[.,]\d\s*x\s*\d{1,2}[.,]\d{1,2}\S*\s*(?:[A-Z]{1,3}\s*\d{1,3})?[\s,]*)?(?:(\d{2,3}\s*\/\s*\d{2,3})|(\d{2,3})\s*\/\s*-+|-+\s*\/\s*(\d{2,3})|(\d{2,3})(?=\s*[A-Z](?![a-z])))\s*,?\s*(?:-\s*)*([A-Z])?(?![a-z])/);
-        if(ix&&ix[5])ni[e]=(ix[1]||ix[2]||ix[3]||ix[4]).replace(/\s+/g,'')+'K'})} // Daniel: la letra de velocidad siempre K
+        nd[e]=m[0].replace(/\s+/g,'').replace(',','.').replace(/R(\d)/,'R $1');const lig=/C$/.test(m[0]);
+        const ix=des.match(/^[\s\-–,]*(?:\d{2}[.,]\d\s*x\s*\d{1,2}[.,]\d{1,2}\S*\s*(?:[A-Z]{1,3}\s*\d{1,3})?[\s,]*)?(?:(\d{2,3}\s*\/\s*\d{2,3})|(\d{2,3})\s*\/\s*-+|-+\s*\/\s*(\d{2,3})|(\d{2,3})(?=\s*[A-Z](?![a-z])))\s*[.,]?\s*(?:-\s*)*([A-Z])?(?![a-z])/);
+        if(ix&&ix[5])ni[e]=(ix[1]||ix[2]||ix[3]||ix[4]).replace(/\s+/g,'')+(lig&&ix[5]==='R'?'R':'K')})} // salvo la R de los ligeros (Fuso, 22 dic) // Daniel: la letra de velocidad siempre K
+    // misma medida en dos ejes y el índice de uno mal leído o sin leer («113/11 R» y «113/111 R», furgoneta): el bueno en los dos
+    nd.forEach((m,e)=>{if(!m||!ni[e])return;nd.forEach((m2,f)=>{if(f!==e&&m2===m&&(!ni[f]||(ni[f].length<ni[e].length&&ni[e].startsWith(ni[f].slice(0,-1)))))ni[f]=ni[e]})});
     r.neumaticos=nd.length?Array.from(nd,v=>v||null):null;
     r.indices_carga=ni.length?Array.from(ni,v=>v||null):null;
     return r;
@@ -3801,7 +3835,7 @@ const CocLector=(()=>{
   }
   const esFichaC=items=>{const m=fichaPagina(items);return !!m&&m.n>=8&&/ITV|Matr[ií]cula|Certificado|de\s+Serie/i.test(m.its.map(i=>i.s).join(' '))};
   function filasTexto(its,tol){const out=[];
-    for(const i of [...its].sort((a,b)=>a.y-b.y)){const f=out.find(f=>Math.abs(f.y-i.y)<=tol);if(f)f.its.push(i);else out.push({y:i.y,its:[i]})}
+    for(const i of [...its].sort((a,b)=>a.y-b.y)){const f=out.find(f=>Math.abs(f.y-i.y)<=tol);if(f){f.its.push(i);f.y=f.its.reduce((a,j)=>a+j.y,0)/f.its.length}else out.push({y:i.y,its:[i]})}
     return out.map(f=>f.its.sort((a,b)=>a.x-b.x).map(i=>String(i.s).trim()).join(' '))}
   function fichaC(items){
     const {its,k:{cols,paso}}=fichaPagina(items);
@@ -3835,16 +3869,16 @@ const CocLector=(()=>{
     const tE=dato('E')||'',vin=tE.replace(/\s/g,'').match(VIN);
     r.bastidor=vin?vin[0]:vinDe(tE)||vinDe(its.map(i=>i.s).join(' '));
     const hk=(dato('K')||'').match(HOMOL)||its.map(i=>i.s).join(' ').match(HOMOL);
-    r.homologacion=hk?hk[0].replace(/\s/g,''):null;
+    r.homologacion=hk?homolLimpia(hk[0]):null;
     // homologación nacional en la K («e9*NKS*11364*03», Volvo, 24 nov): en la ficha española siempre e9. El OCR la lee de muchas
     // maneras: «eINKS*11364*03», «e9*NK5*11364*03», «9*NKS*…», «e9 * NKS * 11364 * 03», partida en dos trozos…
-    if(!r.homologacion){const RE=/(?:^|[\s:;(])(?:[eE€][\s.]?)?[9gSsIl1|]?\s?[*xX×]?\s?([A-Z][A-Z0-9]{1,3})\s?[*xX×]\s?([0-9OoIlS]{3,6})(?:\s?[*xX×]\s?([0-9OoIl]{1,3}))?(?![\dA-Za-z])/;
+    if(!r.homologacion){const RE=/(?:^|[\s:;(])(?:[eE€][\s.]?)?[9gSsIl1|]?\s?[*xX×"”“']?\s?([A-Z][A-Z0-9]{1,3})\s?[*xX×"”“']\s?([0-9OoIlS]{3,6})(?:\s?[*xX×"”“']\s?([0-9OoIl]{1,3}))?(?![\dA-Za-z])/;
       const dig=x=>x.replace(/[Oo]/g,'0').replace(/[Il]/g,'1').replace(/S/g,'5'),let_=x=>x.replace(/5/g,'S').replace(/0/g,'O').replace(/1/g,'I').replace(/8/g,'B');
       const cands=[[dato('K'),false],...filasTexto(its,paso*.5).map(t=>[t,true])].filter(c=>c[0]);
       for(const [x,lin] of cands){const m=String(x).match(RE);if(!m)continue;
         const pre=String(x).slice(0,m.index+m[0].length);
         // en una línea cualquiera tiene que llevar delante la «e» o el 9 del país (en la K no hace falta)
-        if(lin&&!/(?:^|[\s:;(])[eE€][\s.]?[9gSsIl1|]?\s?[*xX×]?\s?[A-Z]|(?:^|[\s:;(])9\s?[*xX×]/.test(pre.slice(Math.max(0,m.index-1))))continue;
+        if(lin&&!/(?:^|[\s:;(])[eE€][\s.]?[9gSsIl1|]?\s?[*xX×"”“']?\s?[A-Z]|(?:^|[\s:;(])9\s?[*xX×"”“']/.test(pre.slice(Math.max(0,m.index-1))))continue;
         const l=let_(m[1]);if((l.match(/[A-Z]/g)||[]).length<2)continue;
         r.homologacion=`e9*${l}*${dig(m[2])}${m[3]?'*'+dig(m[3]).padStart(2,'0'):''}`;break}}
     r.mmta_total=kg(dato('F.1'),60000);
@@ -3870,22 +3904,27 @@ const CocLector=(()=>{
     const nd=[],ni=[],ejes=its.filter(i=>/^Eje\s*\d/i.test(String(i.s).trim()));
     if(ejes.length){const x0=Math.min(...ejes.map(i=>i.x))-paso*3,y0=Math.min(...ejes.map(i=>i.y))-paso*2,y1=Math.max(...ejes.map(i=>i.y))+paso*3;
       const t=filasTexto(its.filter(i=>i.x>=x0&&i.y>=y0&&i.y<=y1),paso*.5).join(' ');
-      for(const m of t.matchAll(/Eje\s*([1-6])\s*:?\s*(?:\d{1,2}\s*\/\s*)?(\d{3}\s*\/\s*\d{2,3}\s*Z?R\s*\d{2}(?:[.,]\d)?)\s*\(?\s*(\d{2,3}(?:\s*\/\s*\d{2,3})?)?\s*([A-Z])?/g)){
-        const e=+m[1]-1;if(nd[e])continue;nd[e]=m[2].replace(/\s+/g,'').replace(',','.').replace(/R(\d)/,'R $1');if(m[3])ni[e]=m[3].replace(/\s+/g,'')+'K'}} // Daniel: la letra siempre K
+      for(const m of t.matchAll(/Eje\s*(?:([1-6lI|])\s*:?|:)\s*(?:\d{1,2}\s*\/\s*)?(\d{3}\s*\/\s*\d{2,3}\s*Z?R\s*\d{2}(?:[.,]\d)?)\s*\(?\s*(\d{2,3}(?:\s*\/\s*\d{2,3})?)?\s*([A-Z])?/g)){
+        /* «Ejel:» es el eje 1, y «Eje:» sin cifra también si es el primero (MAN, 22 dic) */
+        if(!m[1]&&nd.length)continue;const e=(m[1]&&/\d/.test(m[1])?+m[1]:1)-1;if(nd[e])continue;nd[e]=m[2].replace(/\s+/g,'').replace(',','.').replace(/R(\d)/,'R $1');if(m[3])ni[e]=m[3].replace(/\s+/g,'')+'K'}} // Daniel: la letra siempre K
     // L.2 y Observaciones con el eje delante de cada medida: «12 - Eje 1º y 2º 385/65R22.5 164K» (Volvo; el OCR lee «19 y 29»),
     // «** Eje 3º y 4º: 315/80R22,5 156/150 K», «Neum. Eje 2. 04 315/80 R 22,5 ---/145 G»; L.2 sin eje es el eje 1 («02 385/65 R
     // 22,5 160/--- G», Mercedes). Las medidas sin eje delante («Neumáticos opcionales: …») no cuentan
-    if(!nd.length){const MED=/(\d{3})\s*\/\s*(\d{2,3})\s*Z?R\s*(\d{2})(?:\s*[.,]\s*(\d))?/g;
+    if(!nd.length){const MED=/(\d{3})\s*\/\s*(\d{2})\s*Z?R\s*(\d{2})(?:\s*[.,]\s*(\d))?(C(?![A-Za-z]))?/g; // «195/75 R 16C» (Fuso)
       const IX=/^[\s,:;*]*(?:(\d{2,3})\s*\/\s*(\d{2,3})|(\d{2,3})\s*\/\s*-+|-+\s*\/\s*(\d{2,3})|(\d{2,3}))(?!\d)\s*([A-Z])?/;
-      const eje=a=>{const m=a.match(/Ejes?\s*\.?\s*(\d)(?:[º°o9](?!\d))?\.?\s*(?:(?:y|e|,|-|a)\s*(\d)(?:[º°o9](?!\d))?)?[\s.:;,*-]*(?:\d{1,2}\s*)?$/i);
+      const eje=a=>{const m=a.match(/Ejes?\s*\.?\s*(\d)(?:[º°o9?%ª](?!\d))?\.?\s*(?:(?:y|e|,|-|a)\s*(\d)(?:[º°o9?%ª](?!\d))?)?[\s.:;,*-]*(?:\d{1,2}\s*)?$/i);
         if(!m)return null;const a1=+m[1],a2=m[2]?+m[2]:a1;return a1>=1&&a2>=a1&&a2<=6?[a1,a2]:null};
       const poner=(t,def)=>{const ms=[...t.matchAll(MED)];ms.forEach((m,k)=>{
         const antes=t.slice(k?ms[k-1].index+ms[k-1][0].length:0,m.index).slice(-30);let ej=eje(antes);
         if(!ej&&def&&!k)ej=def;if(!ej)return;
-        const med=`${m[1]}/${m[2]}R ${m[3]}${m[4]?'.'+m[4]:''}`,ix=t.slice(m.index+m[0].length).match(IX);
+        const med=`${m[1]}/${m[2]}R ${m[3]}${m[4]?'.'+m[4]:''}${m[5]||''}`,ix=t.slice(m.index+m[0].length).match(IX);
+        // la letra, K (Daniel); salvo una R bien leída, la de los ligeros («107/105 R», Fuso 22 dic)
         const ind=ix&&(ix[1]?ix[1]+'/'+ix[2]:ix[3]||ix[4]||ix[5]);
-        for(let e=ej[0];e<=ej[1];e++)if(!nd[e-1]){nd[e-1]=med;if(ind)ni[e-1]=ind+'K'}})};
-      poner(dato('L.2')||'',[1,1]);poner(txt.replace(/\n/g,' '),null)}
+        for(let e=ej[0];e<=ej[1];e++)if(!nd[e-1]){nd[e-1]=med;if(ind)ni[e-1]=ind+(ix[6]==='R'?'R':'K')}})};
+      const l2=dato('L.2')||'';poner(l2,[1,1]);poner(txt.replace(/\n/g,' '),null);
+      // una sola medida en L.2 y tantas ruedas como para todos los ejes («06 195/75 R 16C», Fuso de 2 ejes): la misma en todos
+      const ne=(r.mmta_ejes||r.mma_ejes||[]).length,nr=l2.match(/^\s*(\d{1,2})\s/);
+      if(nd.length===1&&ne>1&&nr&&+nr[1]>=ne*2&&[...l2.matchAll(MED)].length===1)for(let e=1;e<ne;e++){nd[e]=nd[0];if(ni[0])ni[e]=ni[0]}}
     r.neumaticos=nd.length?Array.from(nd,v=>v||null):null;
     r.indices_carga=ni.length?Array.from(ni,v=>v||null):null;
     return r;
@@ -4012,6 +4051,11 @@ const Hoja=(()=>{
     const a=Math.round(w*.4),b=Math.round(w*.6);let m=a;for(let x=a;x<b;x++)if(col[x]<col[m])m=x; // las dos páginas van mitad y mitad
     if(col[m]>.25*s/(w*.5))return null;
     let i=m,j=m;const tope=col[m]+h*.005;while(i>a&&col[i-1]<=tope)i--;while(j<b-1&&col[j+1]<=tope)j++;
+    // una tabla que sigue de lado a lado no son dos páginas: ficha C apaisada (Volvo C401267, 22 dic) con muchas rayas que
+    // cruzan el corte; las hojas con dos páginas no tienen más de 4
+    const X=Math.round((i+j+1)/2/w*c.width),bw=Math.max(4,Math.round(c.width*.02)),H=c.height,d=c.getContext('2d').getImageData(X-bw,0,2*bw,H).data;
+    let lin=0,prev=false;for(let y=0;y<H;y++){let n=0;for(let k=0;k<2*bw;k++)if(gris(d,(y*2*bw+k)*4)<128)n++;const on=n>=2*bw*.9;if(on&&!prev)lin++;prev=on}
+    if(lin>=8)return null;
     return Math.round((i+j+1)/2/w*c.width);
   }
   function recortar(c,x0,x1){const o=document.createElement('canvas');o.width=x1-x0;o.height=c.height;o.getContext('2d').drawImage(c,-x0,0);return o}
@@ -4032,9 +4076,9 @@ const Hoja=(()=>{
   }
   return {lado,girar,volcar,corte,recortar,sinMotas,peque:(c,max)=>tinta(c,max).s};
 })();
-async function legible(c){ // lectura rápida de una copia pequeña: cuántas palabras salen claras
+async function legible(c,max=1200){ // lectura rápida de una copia pequeña: cuántas palabras salen claras
   const w=await ocrWorker();await w.setParameters({tessedit_pageseg_mode:'3'});
-  const {data}=await w.recognize(Hoja.peque(c,1200),{},{blocks:true});let n=0;
+  const {data}=await w.recognize(Hoja.peque(c,max),{},{blocks:true});let n=0;
   for(const bl of data.blocks||[])for(const pa of bl.paragraphs||[])for(const li of pa.lines||[])for(const wd of li.words||[])
     if(wd.confidence>=75&&/\p{L}{3}/u.test(wd.text))n++;
   return n;
@@ -4052,10 +4096,13 @@ async function enderezar(fo){ // los lienzos (una o dos páginas) que se pasan a
   const derecho=async()=>{if(n0<40&&await legible(Hoja.volcar(s))>n0*1.3+5){showMsg('El COC está boca abajo. Dándole la vuelta…');fo={...fo,c:Hoja.volcar(fo.c),volcado:true}}return dosPaginas(fo)};
   if(q<1)return derecho();
   // dudoso: lectura rápida girado a cada lado; se gira solo si así se lee claramente mejor
-  const n1=await legible(Hoja.girar(s,false)),n2=await legible(Hoja.girar(s,true));
+  let n1=await legible(Hoja.girar(s,false)),n2=await legible(Hoja.girar(s,true)),n0b=n0;
+  // con dos páginas por hoja y la letra pequeña la copia de 1200 no da para nada (2.ª hoja del COC Fuso, 22 dic: 1, 2 y 6
+  // palabras; a 1800, 17, 17 y 166): se vuelve a mirar más grande
+  if(Math.max(n0,n1,n2)<40){const g=Hoja.peque(fo.c,1800);n0b=await legible(g,1800);n1=await legible(Hoja.girar(g,false),1800);n2=await legible(Hoja.girar(g,true),1800)}
   // muy de lado (q > 2): basta con que se lea algo mejor; del todo de lado (q > 3), con que se lea casi igual (2.ª hoja del COC
   // Mercedes de Putzmeister, 25 oct: derecho salían 62 palabras y girado 61, y sin girar las columnas se mezclaban)
-  const n=Math.max(n1,n2);if(n<=n0*1.3+5&&!(q>2&&n>n0)&&!(q>3&&n>=n0*.8))return derecho();
+  const n=Math.max(n1,n2);if(n<=n0b*1.3+5&&!(q>2&&n>n0b)&&!(q>3&&n>=n0b*.8))return derecho();
   showMsg('El COC está de lado. Poniéndolo derecho…');
   const r=Hoja.girar(fo.pdf?await paginaCanvas(fo.pdf,fo.i,4500):fo.c,n2>n1); // más resolución: con dos páginas por hoja la letra sale pequeña
   if(!fo.pdf)return [r]; // foto de lado: una página; se lee como las demás fotos
@@ -4321,7 +4368,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
   }catch(e){}
 // «Pregúntale a Claude» quitado (lo pidió Daniel, 25 oct); queda la versión bajo el inicio
-{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 16 dic, 14:23';$('#homeNote').after(v);}
+{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 22 dic, 12:56';$('#homeNote').after(v);}
 // COC compartido desde otra app del móvil (Archivos, Outlook, WhatsApp…: «Compartir» → COP). El service worker lo deja en la
 // caché «cop-compartido» y abre la app con ?compartido=N; aquí se recoge y sigue igual que «Añadir COC» desde el inicio
 async function recibirCompartido(){
