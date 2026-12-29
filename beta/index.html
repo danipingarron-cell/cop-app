@@ -2172,6 +2172,7 @@ async function initCoc(){
 }
 
 (async function init(){
+  if(document.readyState==='loading')await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{once:true}));
   TPL_BYTES=b64ToBytes(TPL_B64);
   const z=await JSZip.loadAsync(TPL_BYTES);
   TPL_XML=await z.file('word/document.xml').async('string');
@@ -4474,7 +4475,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
   }catch(e){}
 // «Pregúntale a Claude» quitado (lo pidió Daniel, 25 oct); queda la versión bajo el inicio
-{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Beta del 29 dic, 10:06 (sobre la versión del 29 dic, 09:45)';$('#homeNote').after(v);}
+{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Beta del 29 dic, 10:14 (sobre la versión del 29 dic, 09:45)';$('#homeNote').after(v);}
 // COC compartido desde otra app del móvil (Archivos, Outlook, WhatsApp…: «Compartir» → COP). El service worker lo deja en la
 // caché «cop-compartido» y abre la app con ?compartido=N; aquí se recoge y sigue igual que «Añadir COC» desde el inicio
 async function recibirCompartido(){
