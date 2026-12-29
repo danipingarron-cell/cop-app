@@ -4608,7 +4608,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
   }catch(e){}
 // «Pregúntale a Claude» quitado (lo pidió Daniel, 25 oct); queda la versión bajo el inicio
-{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Beta del 29 dic, 20:58 (sobre la versión del 29 dic, 20:58)';$('#homeNote').after(v);}
+{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Beta del 29 dic, 22:54 (sobre la versión del 29 dic, 20:58)';$('#homeNote').after(v);}
 // COC compartido desde otra app del móvil (Archivos, Outlook, WhatsApp…: «Compartir» → COP). El service worker lo deja en la
 // caché «cop-compartido» y abre la app con ?compartido=N; aquí se recoge y sigue igual que «Añadir COC» desde el inicio
 async function recibirCompartido(){
@@ -10017,6 +10017,21 @@ html[data-d] button.primary{color:var(--panel)!important}
 html[data-d] .beta.beta{color:#fff!important;display:inline-block;vertical-align:middle;margin-left:4px;padding:3px 7px;border-radius:6px;background:#0c2a35;font:700 13px/1 var(--f-display);letter-spacing:.06em}
 .betacard{margin-top:16px;box-shadow:none;border:1.5px dashed var(--line)}.betacard b{font-size:19px}.betacard .acts{margin-top:10px}.betacard .acts button{width:100%;min-height:48px;justify-content:center;border:1.5px solid var(--accent);color:var(--accent);font-weight:700}
 html[data-d] .hbrand{position:relative}.hbrand>.beta{position:absolute;left:128px;top:2px;font-style:normal}
+
+/* esquemas: el dibujo de cada apartado con sus medidas */
+.d-esq{display:none}html.d-sec[data-d] .d-esq.hay{display:block;margin:10px -16px 0}.d-dib{margin:0 auto;max-width:640px}.d-dib svg{display:block;width:100%;height:auto}
+.esq .sue{stroke:#8aa5af;stroke-width:2;fill:none}.esq .dep{fill:#8fa3ad;stroke:#5d747f;stroke-width:1.5}.esq .gota{fill:#0c2a35}.esq .gota.b,.esq .dep.b{fill:#d9a441}.esq .gota.b{fill:#6b4700}.esq .prot.b{fill:#7d929c;stroke:#4a6671;stroke-width:1}.esq .rot{font:600 13px var(--f-display);fill:var(--muted)}.esq .gr{stroke:#fff;stroke-width:2.5}.esq .rf{fill:#e8590c;stroke:#fff;stroke-width:2.5}
+.ct .li{stroke:var(--ink);stroke-width:1.8;fill:none}.ct .ap{stroke:var(--ink);stroke-width:.9;fill:none;opacity:.5}.ct.falta .li,.ct.np .li{stroke-dasharray:4 3;opacity:.55}.ct.mal .li{stroke:var(--bad);stroke-width:3.2}.ct.mal .ap{stroke:var(--bad);opacity:.8}.ct.pen .li{stroke:var(--warn);stroke-width:2.4}.ct.foco .li{stroke-width:3.4}
+.et{cursor:pointer;outline:none}.et .dedo{fill:transparent}.et .fo{fill:#fff;stroke:var(--ink);stroke-width:1.2}.et text{font:700 14.5px var(--f-display);fill:var(--ink);text-anchor:middle;font-variant-numeric:tabular-nums}.et.falta .fo{fill:#eef4f6;stroke:#6d8791;stroke-dasharray:3 2.5}.et.falta text,.et.np text{fill:var(--muted);font-weight:600}.et.np .fo{stroke:#a9bcc4}
+.et.pen .fo{fill:var(--warn-soft);stroke:var(--warn)}.et.pen text{fill:var(--warn)}.et.mal .fo{fill:var(--bad);stroke:#fff}.et.mal text{fill:#fff}.et .lm{font-size:11px;font-weight:600}.et.foco .fo{stroke:var(--accent);stroke-width:3}.et:focus-visible .fo{stroke:var(--accent);stroke-width:3.5}
+.cam .cot.mal{fill:var(--bad)}
+.d-cual{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:10px 16px 8px;position:relative}.d-cual button{flex:none;min-height:44px;padding:0 13px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);box-shadow:none;font:600 15px var(--f-display);color:var(--ink)}.d-cual [aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}.d-cual [data-side][aria-pressed="true"]{background:var(--sidec);border-color:var(--sidec)}.d-cual i{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;margin-left:6px;background:var(--bad);color:#fff;font-style:normal;font-size:13px;box-shadow:0 0 0 1.5px #fff}
+.d-ley{margin:6px 16px 2px;font-size:14px;color:var(--muted)}.d-ley b{color:var(--bad)}
+.row.d-aqui,.f.d-aqui{border-radius:10px;animation:aqui 1.6s ease-out}@keyframes aqui{0%,45%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 3px transparent}}
+@media (min-width:760px){.d-cual{justify-content:center;flex-wrap:wrap}.d-ley{text-align:center}}
+html[data-d] .d-ref.hay{display:block;margin:0 -16px;min-width:0}html[data-d] #reformas{grid-template-columns:minmax(0,1fr)}
+.esq .cil{stroke:#5d747f;stroke-width:13;stroke-linecap:round}.esq .cil2{stroke:#b9c8cf;stroke-width:7;stroke-linecap:round}.esq .pun{fill:#0c2a35;stroke:#fff;stroke-width:2}.esq .pn{font:700 12px var(--f-display);fill:#fff;text-anchor:middle}
+@media (min-width:1000px){html[data-d] .d-esq.hay:has(.d-dib~.d-dib){display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end}.d-esq.hay:has(.d-dib~.d-dib) .d-cual{order:-1;flex:0 0 100%}.d-esq.hay:has(.d-dib~.d-dib) .d-dib{flex:1 1 380px;max-width:560px;margin:0}.d-esq.hay:has(.d-dib~.d-dib) .d-ley{flex:0 0 100%}.d-dib{max-width:560px}}
 </style><script>
 /* Rediseño «Mapa del camión» (28 dic). Va ENCIMA de la app y no toca sus funciones: el mapa, las pestañas y los botones
    de abajo solo pulsan los apartados y botones de siempre. El aspecto está en capa.css. */
@@ -10042,21 +10057,23 @@ const dice=x=>x.bad?nc(x.bad):x.pend?np(x.pend):x.hay?(x.hay>=x.tot?'Completo':`
 const anillo=(p,t)=>`<svg class="ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/><circle class="v" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="${p} 100"/><text x="22" y="22" dy=".35em">${t}</text></svg>`;
 
 /* ---- el camión de este COP: ejes y medidas salen de «Masas y dimensiones»; grúa en Palfinger, bomba en Putzmeister ---- */
+/* medidas del dibujo general que no cumplen, para ponerlas en rojo también en el mapa */
+const malas=F=>{const m={};for(const [k,re] of [['vd',/voladizo delantero/i],['vt',/voladizo trasero/i],['e',/^Distancia entre ejes|^D\d\d/i],['lt',/^(Lt: )?longitud total/i],['an',/^anchura total|^A: Anchura/i],['al',/^altura total|^H: Altura/i]])if(F.some(r=>r.classList.contains('isbad')&&re.test(q('.ptxt',r).textContent.trim())))m[k]=' mal';return m};
 function medidas(){
   const F=qa('#form .row').filter(r=>q('.ptxt',r)),v=(re,k=0)=>{const r=F.find(r=>re.test(q('.ptxt',r).textContent.trim()));const i=r&&qa('input[data-slot]',r)[k];const m=i&&i.value.match(/\d[\d.,]*/);return m?m[0]:''};
   const e=[v(/^Distancia entre ejes|^D12/i)||v(/^Distancia entre ejes|^D12/i),v(/^D23/i)||v(/^Distancia entre ejes/i,1),v(/^D34/i)||v(/^Distancia entre ejes/i,2)];
   let n=2;if(e[1])n=3;if(e[2])n=4;
   const id=qa('#form>details.sec:first-child [data-slot]').map(i=>i.value).join(' ');
   return {n,vd:v(/voladizo delantero/i),vt:v(/voladizo trasero/i),e,lt:v(/^(Lt: )?longitud total/i),an:v(/^anchura total|^A: Anchura/i),al:v(/^altura total|^H: Altura/i),
-    tipo:R.dataset.tpl==='pal'?'grua':typeof esPutz==='function'&&esPutz(state)?'bomba':/volquet|basculant/i.test(id)?'volquete':/plataforma|caja abierta|portacontenedor/i.test(id)?'abierta':'caja'}}
+    tpl:R.dataset.tpl,mal:malas(F),tipo:R.dataset.tpl==='pal'?'grua':typeof esPutz==='function'&&esPutz(state)?'bomba':/volquet|basculant/i.test(id)?'volquete':/plataforma|caja abierta|portacontenedor/i.test(id)?'abierta':'caja'}}
 const ejesX=n=>n===2?[86,322]:n===3?[86,298,348]:[86,138,306,354];
 const p=(k,h)=>`<g class="p" data-p="${k}">${h}</g>`;
 const rueda=x=>`<circle class="neu" cx="${x}" cy="191" r="23"/><circle class="lla" cx="${x}" cy="191" r="12"/><circle class="tor" cx="${x}" cy="191" r="4"/>`;
 function lado(M,vb='0 0 480 262'){
-  const X=ejesX(M.n),del=X.filter(x=>x<200),tra=X.filter(x=>x>200),ini=del[del.length-1]+32,fin=tra[0]-32;
+  const B=M.mal||{},X=ejesX(M.n),del=X.filter(x=>x<200),tra=X.filter(x=>x>200),ini=del[del.length-1]+32,fin=tra[0]-32;
   const pts=[34,...X,394],val=[M.vd,...M.e.slice(0,X.length-1),M.vt];
-  const cots=`<path class="cota" d="M34 230H394${pts.map(x=>`M${x} 224v12`).join('')}"/>`+val.map((t,i)=>{const a=pts[i],b=pts[i+1];return t?`<text class="cot" x="${(a+b)/2}" y="${b-a<46&&i%2?258:250}">${esc(t)}</text>`:''}).join('')+
-   (M.lt?`<path class="cota" d="M34 26H394M34 20v12M394 20v12"/><text class="cot t" x="214" y="18">${esc(M.lt)} mm</text>`:'')+(M.al?`<path class="cota" d="M418 46V214M412 46h12M412 214h12"/><text class="cot" transform="translate(436 130) rotate(-90)">${esc(M.al)}</text>`:'');
+  const cots=`<path class="cota" d="M34 230H394${pts.map(x=>`M${x} 224v12`).join('')}"/>`+val.map((t,i)=>{const a=pts[i],b=pts[i+1];return t?`<text class="cot${i===0?B.vd||'':i===val.length-1?B.vt||'':B.e||''}" x="${(a+b)/2}" y="${b-a<46&&i%2?258:250}">${esc(t)}</text>`:''}).join('')+
+   (M.lt?`<path class="cota" d="M34 26H394M34 20v12M394 20v12"/><text class="cot t${B.lt||''}" x="214" y="18">${esc(M.lt)} mm</text>`:'')+(M.al?`<path class="cota" d="M418 46V214M412 46h12M412 214h12"/><text class="cot${B.al||''}" transform="translate(436 130) rotate(-90)">${esc(M.al)}</text>`:'');
   const cuerpo=M.tipo==='caja'?p('caja','<rect class="caja" x="126" y="46" width="268" height="118" rx="4"/><path class="bri" d="M193 50v90M260 50v90M327 50v90"/><path class="caja2" d="M126 144h268v16a4 4 0 0 1-4 4H130a4 4 0 0 1-4-4z"/>')+p('cont','<path class="cont" d="M134 70V54h16M370 54h16v16M386 134v16h-16M150 150h-16v-16"/>')
    :M.tipo==='volquete'?p('caja','<path class="caja" d="M128 80h262l4 70H146z"/><path class="caja" d="M122 60h40l-8 20h-26z"/><path class="bri" d="M186 84l3 64M236 84l2 64M286 84v64M336 84l-1 64"/><path class="caja2" d="M144 142h250v8l-10 14H154z"/>')+p('cont','<path class="cont" d="M140 102l-4-16h18M368 86h16l2 16M388 128v14h-16M168 142h-14l-4-12"/>')
    :M.tipo==='abierta'?p('caja','<path class="caja" d="M126 116h268v48H126z"/><path class="bri" d="M193 118v28M260 118v28M327 118v28"/><path class="caja2" d="M126 148h268v16H126z"/><path class="chas" d="M126 84h7v80h-7z"/>')+p('cont','<path class="cont" d="M140 138v-14h16M370 124h16v14"/>')
@@ -10078,7 +10095,7 @@ ${p('caja',`<rect class="caja" x="26" y="${alto}" width="148" height="${120-alto
 ${p('chas','<path class="chas" d="M30 120h140v18H30z"/>')}${p('luz','<rect class="luz" x="33" y="122" width="28" height="13" rx="3"/><rect class="luz" x="139" y="122" width="28" height="13" rx="3"/><rect class="amb" x="33" y="122" width="8" height="13" rx="3"/><rect class="amb" x="159" y="122" width="8" height="13" rx="3"/>')}
 ${p('mat','<rect class="mat" x="74" y="122" width="52" height="13" rx="2"/><path class="bri" d="M80 128.500h40"/>')}${p('aco','<path class="chas" d="M88 138h24v8H88z"/><circle class="tor" cx="100" cy="150" r="7"/><circle class="lla" cx="100" cy="150" r="3"/>')}
 ${p('para','<path class="chas" d="M52 138h6v16h-6zM142 138h6v16h-6z"/><rect class="para" x="30" y="153" width="140" height="10" rx="2"/>')}
-${M.an?`<path class="cota" d="M26 192h148M26 187v10M174 187v10"/><text class="cot" x="100" y="204" style="paint-order:stroke;stroke:var(--bg);stroke-width:5px">${esc(M.an)}</text>`:''}<g class="g-g">${G}</g></svg>`}
+${M.an?`<path class="cota" d="M26 192h148M26 187v10M174 187v10"/><text class="cot${(M.mal||{}).an||''}" x="100" y="204" style="paint-order:stroke;stroke:var(--bg);stroke-width:5px">${esc(M.an)}</text>`:''}<g class="g-g">${G}</g></svg>`}
 const GUIA={luz:'M-32 84L46 128',prot:'M-32 158H34',mat:'M232 84L122 128',aco:'M232 158L104 150'};
 const guias=L=>L.filter(s=>s.z&&GUIA[s.z[0]]).map(s=>{const d=GUIA[s.z[0]],f=d.match(/[LH](\d+) ?(\d*)/);return `<path class="guia" d="${d}"/><circle class="gpt" cx="${f[1]}" cy="${f[2]||158}" r="4"/>`}).join('');
 function sitio(z,M){const X=ejesX(M.n),t=X.filter(x=>x>200),d=X.filter(x=>x<200);return z[0]==='prol'?[(d[d.length-1]+t[0])/2,z[4]]:z[0]==='anti'?[t[t.length-1],z[4]]:z[0]==='vis'&&M.tipo!=='caja'?[284,M.tipo==='volquete'?112:138]:z[0]==='est'?[152,118]:[z[3],z[4]]}
@@ -10102,8 +10119,151 @@ R.dataset.theme='light'; // Daniel (28 dic): este estilo, sin mezclar con el de 
 const vis=()=>R.dataset.vista||'inicio',abierto=()=>q('#form>details.sec[open]');
 function ir(i){const L=secs();if(i<0||i>=L.length)return indice();soloAbierto(L[i]);pinta();window.scrollTo(0,0)}
 function indice(){const d=abierto();if(d)d.open=false;pinta();window.scrollTo(0,0)}
+
+/* ---- esquemas: el dibujo de cada apartado con sus medidas (Daniel, 29 dic). Cada cota sale de su fila del formulario: negra si está bien,
+   en rojo con ✕ y el límite si la app la marca «No», amarilla si está pendiente y con el número del punto si falta. Al tocarla se va a su casilla.
+   cota = {f: textos de la fila (vale la primera con dato; si una no cumple, manda esa), b: bloque, k: casilla de la fila, l: línea [x1,y1,x2,y2],
+   p: sitio de la etiqueta, e: rayas finas de apoyo, a: texto delante} ---- */
+const NADA=/^[\s\-–—.]*$|^n\.?\/?[pa]\.?$/i;
+function lasFilas(d){return qa('.row',d).filter(r=>q('.ptxt',r)&&q('[data-slot]',r)).map(r=>{const b=r.closest('.blk[data-title]');return {r,t:q('.ptxt',r).textContent.trim(),n:q('.pnum',r).textContent,b:b?b.dataset.title:'',s:b&&b.dataset.side||'',i:qa('[data-slot]',r).filter(i=>i.dataset.slot!==undefined&&(model.slots[i.dataset.slot]||{}).ph!=='Nº')}})}
+function lee(F,c){
+  const L=F.filter(f=>(!c.b||c.b.test(f.b))&&(!c.s||f.s===c.s)&&c.f.test(f.t)&&f.i[c.k||0]);if(!L.length)return null;
+  const o=L.map(f=>{const i=f.i[c.k||0],v=i.value.trim(),m=rowModelFor(f.r),mala=x=>m&&m.limit&&evalLimit(m.limit,x)===false;let mal=f.r.classList.contains('isbad');
+    if(mal&&f.i.length>1&&f.i.some(x=>mala(x.value.trim())))mal=mala(v); // dos lados en la fila: en rojo solo el que falla
+    const lim=q('.lbl.lim',f.r);return {el:i,v,n:f.n,t:f.t,mal:mal&&!!v,pen:isPending(v),lim:lim?lim.textContent.replace(/\s*\(\d\)\s*/g,' ').replace(/\s*mm\b/g,'').trim():''}});
+  return o.find(x=>x.mal)||o.find(x=>x.v&&!NADA.test(x.v))||o.find(x=>x.v)||o[0]}
+const ancho=t=>t.length*7.6+14;
+function cotas(F,C,G){
+  let lin='',eti='',mal=0,hay=0,tot=0;
+  for(const c of C){const x=c.rk?leeRef(c):lee(F,c);if(!x)continue;tot++;const np=x.v&&NADA.test(x.v),est=x.mal?'mal':x.pen?'pen':!x.v?'falta':np?'np':'ok';if(x.mal)mal++;if(x.v)hay++;
+    const [x1,y1,x2,y2]=c.l,h=Math.abs(y2-y1)<Math.abs(x2-x1),largo=Math.hypot(x2-x1,y2-y1),t=h?[0,5]:[5,0];
+    const txt=(c.a?c.a+(x.v?' ':c.solo?'':' · '):'')+(x.v?(np?'NP':x.v):c.solo?'':x.n),w=ancho((x.mal?'✕ ':'')+txt),[px,py]=c.p||[(x1+x2)/2,(y1+y2)/2],on=x.el===FOCO?' foco':'';
+    const lim=x.mal&&x.lim&&x.lim.length<22?x.lim:'',W=Math.max(w,lim?lim.length*5.7+12:0),H=lim?33:20;
+    const X=Math.min(Math.max(px,W/2+2),G[0]-W/2-2),Y=Math.min(Math.max(py,H/2+1),G[1]-H/2-1);
+    lin+=`<g class="ct ${est}${on}">${c.e?`<path class="ap" d="${c.e}"/>`:''}<path class="li" d="M${x1} ${y1}L${x2} ${y2}M${x1-t[0]} ${y1-t[1]}L${x1+t[0]} ${y1+t[1]}M${x2-t[0]} ${y2-t[1]}L${x2+t[0]} ${y2+t[1]}"/></g>`;
+    eti+=`<g class="et ${est}${on}" role="button" tabindex="0" data-cota="${x.el.id}" aria-label="${esc((x.n+' '+x.t).trim())}: ${x.mal?'no cumple, '+esc(x.v+(x.lim?', límite '+x.lim:'')):x.v?esc(x.v):'sin rellenar'}"><rect class="dedo" x="${X-Math.max(W,40)/2}" y="${Y-18}" width="${Math.max(W,40)}" height="36"/><rect class="fo" x="${X-W/2}" y="${Y-H/2}" width="${W}" height="${H}" rx="6"/><text x="${X}" y="${lim?Y-2.500:Y+5}">${x.mal?'✕ ':''}${esc(txt)}</text>${lim?`<text class="lm" x="${X}" y="${Y+11.500}">${esc(lim)}</text>`:''}</g>`}
+  return {svg:lin+eti,mal,hay,tot}}
+const lienzo=(w,h,s)=>`<svg class="cam esq" viewBox="0 0 ${w} ${h}" role="group">${s}</svg>`;
+const rueda2=(x,y,r)=>`<circle class="neu" cx="${x}" cy="${y}" r="${r}"/><circle class="lla" cx="${x}" cy="${y}" r="${r*.52}"/><circle class="tor" cx="${x}" cy="${y}" r="${r*.17}"/>`;
+const suelo=(w,y)=>`<path class="sue" d="M0 ${y}H${w}"/>`;
+
+const limpio=M=>lado(M).replace(/^<svg[^>]*>|<\/svg>$/g,'').replace(/<g class="p" data-p="cot">[\s\S]*?<\/g>/,''); // el camión sin sus cotas
+/* 1. el vehículo entero: ejes, voladizos, largo y alto */
+function cotasVeh(M){const X=ejesX(M.n),N=X.length-1,D=[/^Distancia entre ejes|^D12/i,/^D23/i,/^D34/i],gen=M.tpl!=='pal';
+  return [{f:/voladizo delantero/i,l:[34,230,X[0],230],p:[(34+X[0])/2,248],e:'M34 180V236'},
+   ...X.slice(1).map((x,i)=>({f:gen?/^Distancia entre ejes/i:D[i],k:gen?i:0,l:[X[i],230,x,230],p:[(X[i]+x)/2,x-X[i]<70?270:248],e:`M${X[i]} 214V236`})),
+   {f:/voladizo trasero/i,l:[X[N],230,394,230],p:[(X[N]+394)/2+(M.n>2?10:0),248],e:`M${X[N]} 214V236M394 195V236`},
+   {f:/^(Lt: )?longitud total/i,l:[34,18,394,18],p:[214,18],e:'M34 14V130M394 14V46'},{f:/^altura total|^H: Altura/i,l:[424,46,424,214],p:[440,130],e:'M394 46H430M396 214H430'}]}
+/* 2. caja, máquina y depósitos, desde el primer eje */
+function dibCaja(M){const al={caja:56,volquete:84,abierta:104,grua:104,bomba:104}[M.tipo],gr=M.tipo==='grua'||M.tipo==='bomba',ic=gr?172:142;
+  return {ic,al,s:suelo(480,196)+`<path class="chas" d="M108 146h332v12H108z"/><rect class="luz" x="435" y="134" width="7" height="16" rx="2"/><rect class="caja" x="${ic}" y="${al}" width="${440-ic}" height="${146-al}" rx="3"/><rect class="caja2" x="${ic}" y="134" width="${440-ic}" height="12"/>${gr?'<path class="gru2" d="M126 112h32v34h-32z"/><path class="gru" d="M142 114V60l24 38V70"/><circle class="jun" cx="142" cy="60" r="5"/>':''}
+<path class="cab" d="M30 158v-42c0-4 1-8 3-12l15-30c3-5 7-8 12-8h40a6 6 0 0 1 6 6v86z"/><path class="cris" d="M46 108l12-26c1-3 4-5 7-5h16v31z"/><path class="cab2" d="M30 136h76v22H30z"/>
+<rect class="dep" x="196" y="160" width="56" height="24" rx="8"/><rect class="dep b" x="272" y="160" width="40" height="24" rx="8"/><path class="gota" d="M224 165c4 5 6 7 6 10a6 6 0 0 1-12 0c0-3 2-5 6-10z"/><path class="gota b" d="M292 165c4 5 6 7 6 10a6 6 0 0 1-12 0c0-3 2-5 6-10z"/>${rueda2(78,174,21)}${rueda2(370,174,21)}`}}
+function cotasCaja(M,D){const ic=D.ic,pal=M.tpl==='pal',x1=78,dc=pal?224:196,da=pal?292:272,ap=(x,y)=>`M${x} 186V${y+5}`;
+  const C=[{f:/^Distancia entre 1er eje y el inicio de la caja|^Ic:/i,l:[x1,212,ic,212],p:[ic+34,212],e:`M${x1} 174V${pal?300:262}M${ic} 146V217`}];
+  if(pal)C.push({f:/^Im:/i,l:[x1,234,126,234],p:[160,234],e:'M126 146V239'},{f:/^D1d: .*derecha/i,k:1,a:'Der.',l:[x1,256,dc,256],p:[dc+50,256],e:ap(dc,278)},{f:/^D1d: .*izquierda/i,k:1,a:'Izq.',l:[x1,278,dc,278],p:[dc+50,278]},
+    {f:/^D1a: .*derecha/i,k:1,a:'Der.',l:[x1,300,da,300],p:[da+50,300],e:ap(da,322)},{f:/^D1a: .*izquierda/i,k:1,a:'Izq.',l:[x1,322,da,322],p:[da+50,322]},
+    {f:/^Dg:/i,l:[370,212,424,212],p:[424,232],e:'M370 194V217M424 150V217'},{f:/^Pv:/i,l:[370,254,432,254],p:[424,272],e:'M370 194V259M432 150V259'});
+  else C.push({f:/el dep[oó]sito combustible/i,l:[x1,234,dc,234],p:[dc+34,234],e:ap(dc,234)},{f:/dep[oó]sito de aceite/i,l:[x1,256,da,256],p:[da+34,256],e:ap(da,256)});
+  C.push({f:/final de la cabina al inicio de caja/i,l:[106,40,ic,40],p:[(106+ic)/2,22],e:`M106 36V72M${ic} 14V${D.al}`},{f:/^Longitud de la caja|^Lc: Longitud caja/i,l:[ic,20,440,20],p:[(ic+440)/2+12,20],e:`M440 14V${D.al}`},{f:/^Altura de la caja|^Hc:/i,l:[456,D.al,456,146],p:[452,(D.al+146)/2],e:`M440 ${D.al}H462M440 146H462`});
+  return C}
+/* por detrás: ancho y vías */
+const trasera=(y0,al)=>`<rect class="neu" x="66" y="118" width="46" height="62" rx="8"/><rect class="neu" x="288" y="118" width="46" height="62" rx="8"/><rect class="caja" x="56" y="${y0}" width="288" height="${al}" rx="4"/><path class="bri" d="M200 ${y0+4}v${al-8}"/>`;
+const cotasAncho=[{f:/^anchura total|^A: Anchura/i,l:[56,14,344,14],p:[200,14],e:'M56 10V32M344 10V32'},{f:/^V[ií]as de los ejes/i,k:0,a:'Eje 1',l:[89,200,311,200],p:[200,200],e:'M89 170V228M311 170V228'},{f:/^V[ií]as de los ejes/i,k:1,a:'Eje 2',l:[89,224,311,224],p:[200,224]}];
+/* protección trasera: por detrás y de lado */
+const dibTras=()=>suelo(400,206)+`<rect class="caja" x="36" y="22" width="328" height="66" rx="4"/><path class="bri" d="M200 26v58"/><path class="chas" d="M40 88h320v16H40z"/><rect class="luz" x="46" y="90" width="38" height="12" rx="3"/><rect class="luz" x="316" y="90" width="38" height="12" rx="3"/><rect class="neu" x="50" y="112" width="54" height="94" rx="9"/><rect class="neu" x="296" y="112" width="54" height="94" rx="9"/><path class="chas" d="M136 104h9v50h-9zM255 104h9v50h-9z"/><rect class="para" x="70" y="142" width="260" height="22" rx="3"/>`;
+const cotasTras=[{f:/^Anchura del eje/i,l:[50,222,350,222],p:[200,222],e:'M50 200V228M350 200V228'},{f:/^Anchura del dispositivo|^Ancho protecci/i,l:[70,56,330,56],p:[200,56],e:'M70 52V142M330 52V142'},{f:/^Distancia entre (soportes|largueros)/i,l:[140.5,122,259.500,122],p:[200,122]},
+ {f:/^Distancia (al|respecto) borde exterior/i,l:[330,180,350,180],p:[366,180],e:'M330 164V186'},{f:/^Altura travesa/i,l:[112,142,112,164],p:[24,153],e:'M44 153H112'},{f:/^Altura (del )?borde inferior/i,l:[200,164,200,206],p:[200,185]}];
+const dibProf=()=>suelo(400,196)+`<rect class="caja" x="-10" y="16" width="330" height="82" rx="4"/><path class="bri" d="M80 22v70M160 22v70M240 22v70"/><path class="chas" d="M-10 98h322v14H-10z"/><rect class="luz" x="313" y="86" width="8" height="18" rx="2"/>${rueda2(96,160,36)}<path class="chas" d="M262 112h9l6 26h-9z"/><rect class="para" x="262" y="134" width="16" height="22" rx="3"/>`;
+const cotasProf=[{f:/^Profundidad respecto a(l)? borde externo/i,l:[278,145,320,145],p:[354,145],e:'M320 104V152'},{f:/^Altura (del )?borde inferior/i,l:[270,156,270,196],p:[270,182]},{f:/^[ÁA]ngulo de salida/i,l:[104,195,278,156],p:[166,150]},{f:/^Altura travesa/i,l:[254,134,254,156],p:[222,122]}];
+/* protección lateral: cada lado como se ve desde fuera (el derecho mira a la derecha) y, debajo, visto desde arriba */
+function dibLat(s,pal){const dy=pal?34:0,f=s==='d',m=x=>f?400-x:x,R=(x,y,w,h,c,r=0)=>`<rect class="${c}" x="${f?400-x-w:x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
+  return R(0,0,12,92,'cab')+R(24,10,376,66,'caja',3)+R(24,76,376,12,'chas')+suelo(400,204)+rueda2(m(54),172,32)+rueda2(m(346),172,32)+R(146,88,7,70,'chas')+R(247,88,7,70,'chas')+R(118,114,164,15,'prot b')+R(118,153,164,15,'prot b')
+   +`<text class="rot" x="${m(6)}" y="${262+dy}" text-anchor="${f?'end':'start'}">Desde arriba</text>`+`<path class="sue" d="M0 ${276+dy}H400"/>`+R(310,284+dy,72,16,'neu',5)+R(118,294+dy,164,9,'prot b')}
+function cotasLat(s,pal){const dy=pal?34:0,f=s==='d',m=x=>f?400-x:x,H=(c,x1,y,x2,p,e)=>({...c,l:[m(x1),y,m(x2),y],p:[m(p[0]),p[1]],e}),V=(c,x,y1,y2,p,e)=>({...c,l:[m(x),y1,m(x),y2],p:[m(p[0]),p[1]],e}),h=(a,b,y)=>`M${m(a)} ${y}H${m(b)}`,v=(x,a,b)=>`M${m(x)} ${a}V${b}`;
+  const o=pal?{k:s==='d'?0:1}:{s};
+  return [V({...o,f:/^Distancia de la parte inferior|^Altura borde inferior/i},200,168,204,[200,187]),H({...o,f:/^Distancia (del )?borde anterior/i},86,220,118,[102,238],v(86,172,226)+v(118,168,226)),H({...o,f:/^Distancia (del )?borde posterior/i},282,220,314,[298,238],v(282,168,226)+v(314,172,226)),
+   V({...o,f:/^Distancias? entre largueros/i},200,129,153,[200,141]),V({...o,f:/^Ancho de los largueros|^Altura del dispositivo/i},132,153,168,[m(0)===0?96:96,141],h(110,132,153)),V({...o,f:/^Distancia del borde superior a la carrocer|^Altura borde superior/i},200,88,114,[200,101]),
+   V({...o,f:/borde del larguero al borde de la carrocer|^Profundidad respecto a borde externo/i},170,276+dy,294+dy,[136,285+dy]),V({...o,f:/superficie exterior lateral|^Profundidad respecto al neum/i},268,284+dy,294+dy,[232,284+dy],h(262,312,284+dy)),
+   ...(pal?[H({...o,f:/Cota A\)/i,a:'A'},118,254,149.5,[134,272]),H({...o,f:/Cota B\)/i,a:'B'},149.5,254,250.5,[200,254],v(149.5,158,258)+v(250.5,158,258)),H({...o,f:/Cota C\)/i,a:'C'},250.5,254,282,[266,272],v(118,226,258)+v(282,226,258))]:[])]}
+const dibABC=()=>`<path class="chas" d="M20 40h360v14H20z"/><path class="chas" d="M106 54h9v66h-9zM285 54h9v66h-9z"/><rect class="prot b" x="40" y="72" width="320" height="15"/><rect class="prot b" x="40" y="106" width="320" height="15"/>`;
+const cotasABC=['A','B','C'].flatMap((c,i)=>{const [a,b]=[[40,110.5],[110.5,289.5],[289.5,360]][i],f=new RegExp('Cota '+c+' proveedor','i');return [{f,k:0,a:c+' der.',l:[a,144,b,144],p:[(a+b)/2+(i-1)*8,144],e:`M${a} 121V178`},{f,k:1,a:c+' izq.',l:[a,172,b,172],p:[(a+b)/2+(i-1)*8,172],e:`M${b} 121V178`}]});
+/* alumbrado: luces laterales y grupo trasero */
+const LX=[104,214,324];
+const dibLuzLat=(M,cat)=>limpio(M)+LX.map(x=>`<circle class="${cat?'rf':'amb'} gr" cx="${x}" cy="170" r="7"/>`).join('');
+const cotasLuzLat=b=>[{b,f:/\(x\)|^Longitud:/i,l:[34,236,LX[0],236],p:[(34+LX[0])/2,254],e:`M34 180V242M${LX[0]} 178V242`},{b,f:/\(z\)/i,l:[LX[0],236,LX[1],236],p:[(LX[0]+LX[1])/2,254],e:`M${LX[1]} 178V242`},{b,f:/\(y\)/i,l:[LX[2],236,394,236],p:[(LX[2]+394)/2,254],e:`M${LX[2]} 178V242M394 195V242`},{b,f:/Altura borde superior/i,l:[424,163,424,214],p:[440,190],e:`M${LX[2]} 163H430M396 214H430`}];
+const LP=[70,136,204,272,340];
+const dibLuzPal=(M,cat)=>limpio(M)+LP.map(x=>`<circle class="${cat?'rf':'amb'} gr" cx="${x}" cy="170" r="7"/>`).join('');
+const cotasLuzPal=f=>[...['d1','d1-2','d2-3','d3-4','d4-5','df'].map((a,k)=>{const P=[34,...LP,394],x1=P[k],x2=P[k+1];return {f,k,a,solo:1,l:[x1,236,x2,236],p:[(x1+x2)/2+[-10,0,0,0,0,10][k],k%2?278:254],e:`M${x1} 178V242M${x2} 178V242`}}),{f,k:7,a:'h1',solo:1,l:[412,163,412,214],p:[440,150],e:'M340 163H418M396 214H452'},{f,k:6,a:'h3',solo:1,l:[446,177,446,214],p:[448,196],e:'M340 177H452'}];
+const dibLuzTras=()=>suelo(400,214)+`<rect class="caja" x="36" y="16" width="328" height="86" rx="4"/><path class="bri" d="M200 20v78"/><rect class="neu" x="50" y="140" width="54" height="74" rx="9"/><rect class="neu" x="296" y="140" width="54" height="74" rx="9"/><path class="chas" d="M36 102h328v40H36z"/><rect class="luz" x="72" y="110" width="46" height="24" rx="4"/><rect class="luz" x="282" y="110" width="46" height="24" rx="4"/>`;
+const cotasLuzTras=b=>[{b,f:/^Separaci[oó]n entre ellos/i,l:[118,122,282,122],p:[200,122]},{b,f:/lateral izquierdo/i,l:[36,84,72,84],p:[54,66],e:'M72 80V110'},{b,f:/lateral derecho/i,l:[328,84,364,84],p:[346,66],e:'M328 80V110'},{b,f:/^Altura borde inferior/i,l:[132,134,132,214],p:[132,178],e:'M118 134H138'},{b,f:/^Altura borde superior/i,l:[268,110,268,214],p:[268,178],e:'M262 110H282'}];
+
+/* qué dibujos lleva cada apartado: [nombre, ancho, alto, dibujo, cotas]; fijo = siempre a la vista */
+function esquemas(x,M){const k=x.z&&x.z[0],pal=M.tpl==='pal',L=[];
+  if(k==='masas'){const D=dibCaja(M);L.push({t:'Vehículo',fijo:1,w:480,h:282,s:limpio(M),c:cotasVeh(M)},{t:pal?'Caja, máquina y depósitos':'Caja y depósitos',w:480,h:pal?336:270,s:D.s,c:cotasCaja(M,D)},{t:pal?'Ancho':'Ancho y vías',w:400,h:pal?192:236,s:trasera(30,88),c:cotasAncho})}
+  if(k==='prot')L.push({t:'Por detrás',w:400,h:236,s:dibTras(),c:cotasTras},{t:'De lado',w:400,h:204,s:dibProf(),c:cotasProf});
+  if(k==='prol'){for(const s of ['d','i'])L.push({t:s==='d'?'Lado derecho':'Lado izquierdo',lado:s,w:400,h:pal?344:310,s:dibLat(s,pal),c:cotasLat(s,pal)});if(!pal)L.push({t:'Cotas A, B y C',w:400,h:186,s:dibABC(),c:cotasABC})}
+  if(k==='luz'&&!pal)for(const [t,b,l,c] of [['Posición lateral',/^Alumbrado lateral/i,1],['Intermitente lateral',/^Indicador dirección/i,1],['Catadióptrico lateral',/^Catadióptrico lateral/i,1,1],['Freno',/\(freno\)/i],['Intermitente',/\(intermitente\)/i],['Posición',/trasero \(luz de posición\)/i],['Catadióptrico',/trasero \(catadióptrico/i]])L.push(l?{t,w:480,h:268,s:dibLuzLat(M,c),c:cotasLuzLat(b)}:{t,w:400,h:220,s:dibLuzTras(),c:cotasLuzTras(b)});
+  if(k==='luz'&&pal)for(const [t,re,c] of [['Posición izq.',/^Luces de posición laterales izq/i],['Catadióptrico izq.',/^Catadióptricos laterales izq/i,1],['Posición der.',/^Luces de posición laterales der/i],['Catadióptrico der.',/^Catadióptricos laterales der/i,1]])L.push({t,lado:/izq/.test(t)?'i':'d',w:480,h:290,s:dibLuzPal(M,c),c:cotasLuzPal(re)});
+  if(k==='luz'&&pal)L.push({t:'Grupo trasero',w:400,h:220,s:dibLuzTras(),c:cotasLuzTras(/^Dimensiones del grupo/i)});
+  return L}
+const EQ={};let FOCO=null; // dibujo elegido en cada apartado y casilla en la que se está escribiendo
+const esq=el('div','d-esq');zoom.after(esq);
+function monta(E,clave,todos,F){
+  const L=todos.map(e=>({...e,r:cotas(F,e.c,[e.w,e.h])})).filter(e=>e.r.tot);
+  E.classList.toggle('hay',!!L.length);if(!L.length){E.innerHTML=E._h='';return false}
+  const uno=e=>`<figure class="d-dib">${lienzo(e.w,e.h,e.s+e.r.svg)}</figure>`,fijos=L.filter(e=>e.fijo),T=L.filter(e=>!e.fijo);
+  if(FOCO&&FOCO!==E._f){const g=T.findIndex(e=>e.r.svg.includes(`data-cota="${FOCO.id}"`));if(g>=0)EQ[clave]=T[g].t;E._f=FOCO}
+  const i=Math.max(0,T.findIndex(e=>e.t===EQ[clave])),mal=L.some(e=>e.r.mal);E._k=clave;
+  const h=fijos.map(uno).join('')+(T.length>1?`<div class="d-cual" role="group" aria-label="Dibujos">${T.map((e,k)=>`<button type="button" data-dib="${esc(e.t)}"${e.lado?` data-side="${e.lado}"`:''} aria-pressed="${k===i}">${esc(e.t)}${e.r.mal?`<i aria-label="${nc(e.r.mal)}">${e.r.mal}</i>`:''}</button>`).join('')}</div>`:'')+(T[i]?uno(T[i]):'')
+   +`<p class="d-ley">Toca una medida para ir a su casilla.${mal?` <b>En rojo, lo que no ${clave==='ref'?'cuadra':'cumple'}.</b>`:''}</p>`;
+  if(E._h!==h){const c=q('.d-cual',E),y=c?c.scrollLeft:0;E.innerHTML=E._h=h;const n=q('.d-cual',E);if(n){n.scrollLeft=y;const o=q('[aria-pressed="true"]',n);if(o.offsetLeft<n.scrollLeft||o.offsetLeft+o.offsetWidth>n.scrollLeft+n.clientWidth)n.scrollLeft=o.offsetLeft-20}}
+  return true}
+const pintaEsq=(x,M)=>monta(esq,x.z?x.z[0]:'',esquemas(x,M),lasFilas(x.d));
+
+/* ---- Reformas: el mismo camión arriba, con sus medidas (Daniel, 29 dic). Lee las casillas data-rk; no guarda nada ---- */
+const caj=q('#reformas'),esqR=el('div','d-esq d-ref');
+const vr=k=>{const i=document.getElementById('rk-'+k);return i?i.value.trim():''};
+function leeRef(c){const el=document.getElementById('rk-'+c.rk);if(!el)return null;const v=el.value.trim(),chk=(q('[data-rchk]',caj)||{}).textContent||'';
+  const lab=q(`label[for="rk-${c.rk}"]`,caj);return {el,v,n:c.n,t:lab?lab.textContent.replace('(*) ',''):'',mal:c.rk==='lt'&&!!v&&/No cuadra la longitud total/.test(chk),pen:c.rk==='lc'&&!!v&&/la caja mide/.test(chk),lim:c.rk==='lt'?'no cuadra':''}}
+const dibDepo=()=>`<rect class="dep" x="60" y="40" width="190" height="90" rx="16"/><rect class="dep" x="310" y="40" width="90" height="90" rx="16"/><path class="chas" d="M96 34h10v102H96zM204 34h10v102h-10z"/><path class="gota" d="M155 66c10 13 16 19 16 27a16 16 0 0 1-32 0c0-8 6-14 16-27z"/><text class="rot" x="60" y="22">De lado</text><text class="rot" x="310" y="22">De frente</text>`;
+/* grúa: de lado y desde arriba, con las patas abiertas */
+const dibGrua=()=>suelo(480,196)+`<path class="chas" d="M108 146h332v12H108z"/><rect class="luz" x="435" y="134" width="7" height="16" rx="2"/><rect class="caja" x="196" y="104" width="244" height="42" rx="3"/><rect class="caja2" x="196" y="134" width="244" height="12"/><path class="cab" d="M30 158v-42c0-4 1-8 3-12l15-30c3-5 7-8 12-8h40a6 6 0 0 1 6 6v86z"/><path class="cris" d="M46 108l12-26c1-3 4-5 7-5h16v31z"/><path class="cab2" d="M30 136h76v22H30z"/>
+<path class="gru2" d="M126 116h52v30h-52z"/><path class="gru" d="M146 116V54l34 40V62"/><circle class="jun" cx="146" cy="54" r="5"/><path class="prot b" d="M120 146h110v9H120z"/><circle class="tor" cx="130" cy="150.500" r="3.500"/><circle class="tor" cx="174" cy="150.500" r="3.500"/><path class="chas" d="M162 158h9v34h-9zM154 190h25v6h-25zM408 158h9v34h-9zM400 190h25v6h-25z"/>${rueda2(78,174,21)}${rueda2(350,174,21)}`;
+const cotasGrua=()=>[{rk:'gx7',n:'X7',l:[130,100,174,100],p:[212,86],e:'M130 94V148M174 94V148'},{rk:'gx1',n:'X1',l:[78,214,146,214],p:[186,214],e:'M78 174V262M146 54V220'},{rk:'gx2',n:'X2',l:[78,236,166.500,236],p:[206,236],e:'M166.500 196V242'},{rk:'gx3',n:'X3',l:[78,258,230,258],p:[268,258],e:'M230 150V264'},{rk:'gx4',n:'X4',l:[350,214,412.500,214],p:[382,234],e:'M350 194V220M412.500 196V220'}];
+const dibGruaAlto=()=>`<rect class="cab" x="24" y="76" width="76" height="88" rx="8"/><rect class="cris" x="32" y="86" width="14" height="68" rx="3"/><rect class="caja" x="176" y="76" width="264" height="88" rx="3"/><path class="chas" d="M100 112h76v16h-76z"/><path class="gru2" d="M116 96h44v48h-44z"/><path class="gru" d="M138 120h200"/><circle class="jun" cx="138" cy="120" r="8"/><path class="chas" d="M144 28h8v184h-8zM136 22h24v8h-24zM136 210h24v8h-24zM398 44h8v152h-8zM390 38h24v8h-24zM390 194h24v8h-24z"/>`;
+const cotasGruaAlto=()=>[{rk:'gx5',n:'X5',l:[206,22,206,218],p:[206,120],e:'M160 22H212M160 218H212'},{rk:'gx6',n:'X6',l:[446,38,446,202],p:[444,120],e:'M414 38H452M414 202H452'}];
+/* basculante: 1 giro, 2 pie del cilindro, 3 cabeza; en el tipo A la cabeza va por delante del pie y en el B por detrás */
+const PB=B=>({g:[404,132],p:B?[176,164]:[236,164],c:B?[226,100]:[176,100],e:330});
+const punto=([x,y],n)=>`<circle class="pun" cx="${x}" cy="${y}" r="9"/><text class="pn" x="${x}" y="${y+4.500}">${n}</text>`;
+const dibBas=B=>{const o=PB(B);return suelo(480,226)+`<path class="cab" d="M30 188v-42c0-4 1-8 3-12l15-30c3-5 7-8 12-8h40a6 6 0 0 1 6 6v86z"/><path class="cris" d="M46 138l12-26c1-3 4-5 7-5h16v31z"/><path class="cab2" d="M30 166h76v22H30z"/><path class="caja" d="M124 56h292v64H138z"/><path class="bri" d="M196 60v56M268 60v56M340 60v56"/><path class="caja2" d="M134 108h282v14H138z"/><path class="chas" d="M108 142h304v12H108z"/><path class="cil" d="M${o.p}L${o.c}"/><path class="cil2" d="M${(o.p[0]+o.c[0])/2} ${(o.p[1]+o.c[1])/2}L${o.c}"/>${rueda2(78,202,23)}${rueda2(o.e,202,23)}${punto(o.g,1)}${punto(o.p,2)}${punto(o.c,3)}`};
+const cotasBas=B=>{const {g,p,c,e}=PB(B),iz=Math.min(p[0],c[0]);return [{rk:'bsd2',n:'d2',l:[p[0],32,g[0],32],p:[(p[0]+g[0])/2+20,32],e:`M${p[0]} 26V155M${g[0]} 26V123`},{rk:'bsd3',n:'d3',l:[c[0],B?14:32,p[0],B?14:32],p:[B?c[0]+34:c[0]-30,B?14:32],e:`M${c[0]} ${B?8:26}V91`},{rk:'bsd1',n:'d1',l:[e,244,g[0],244],p:[(e+g[0])/2,262],e:`M${e} 224V250M${g[0]} 141V250`},
+  {rk:'bsh1',n:'h1',l:[428,132,428,226],p:[424,184],e:`M${g[0]+9} 132H434`},{rk:'bsh4',n:'h4',l:[428,56,428,120],p:[424,88],e:'M416 56H470M416 120H434'},{rk:'bsh5',n:'h5',l:[464,56,464,226],p:[462,140]},
+  {rk:'bsh2',n:'h2',l:[iz-24,164,iz-24,226],p:[iz-24,200],e:`M${p[0]-9} 164H${iz-30}`},{rk:'bsh3',n:'h3',l:[iz-24,100,iz-24,164],p:[iz-24,134],e:`M${c[0]-9} 100H${iz-30}`}]};
+const dibPlat=()=>suelo(400,196)+`<rect class="caja" x="-10" y="20" width="300" height="104" rx="3"/><path class="bri" d="M70 24v96M150 24v96M230 24v96"/><path class="chas" d="M-10 124h296v13H-10zM252 137h40v10h-40z"/><path class="gru2" d="M292 34h9v106h-9z"/><path class="gru" d="M270 150l28-18"/>${rueda2(110,170,26)}`;
+const cotasPlat=()=>[{rk:'plx1',n:'X1',l:[290,60,301,60],p:[340,60],e:'M290 14V66M301 14V66'},{rk:'plvt',n:'Vt',l:[110,214,301,214],p:[205,214],e:'M110 194V220M301 140V220'}];
+const dibEng=b=>suelo(400,196)+`<rect class="caja" x="-10" y="16" width="250" height="84" rx="3"/><path class="bri" d="M70 20v76M150 20v76"/><path class="chas" d="M-10 100h246v14H-10zM176 114h14v28h-14zM182 132h${b-177}v9H182zM${b-5} 124h10v17h-10z"/><circle class="pun" cx="${b}" cy="118" r="9"/>${rueda2(90,164,32)}`;
+const cotasEng=b=>[{rk:'ex1',n:'X1',l:[Math.min(b,240),72,Math.max(b,240),72],p:[312,72],e:`M240 66V104M${b} 66V109`},{rk:'eh1',n:'H1',l:[300,118,300,196],p:[300,158],e:`M${b+9} 118H306`}];
+function esquemasRef(){const hay=k=>!!document.getElementById('rk-'+k),gr=hay('gx1'),ba=hay('bsd1'),B=(q('[data-rsel="bsmont"] .on',caj)||{dataset:{}}).dataset.v==='B',M={n:vr('d34')?4:vr('d23')?3:2,tipo:gr?'grua':ba?'volquete':'caja',e:[]},D=dibCaja(M),X=ejesX(M.n),N=X.length-1,ic=D.ic,L=[],bo=/^[-−]/.test(vr('ex1'))?212:269; // bola por dentro de la trasera: X1 negativo
+
+  L.push({t:'Vehículo',fijo:1,w:480,h:282,s:limpio(M),c:cotasVeh({n:M.n}).map((c,i,a)=>{const [rk,n]=i===0?['vdel','Vd']:i<=N?[['d12','1-2'],['d23','2-3'],['d34','3-4']][i-1]:[['vt','Vt'],['lt','Lt'],['h','H']][i-N-1];return {...c,rk,n}})});
+  L.push({t:'Caja y depósito',w:480,h:248,s:D.s.replace(/<rect class="dep b"[^>]*>|<path class="gota b"[^>]*>/g,''),c:[{rk:'x1',n:'X1',l:[78,212,ic,212],p:[ic+34,212],e:`M78 174V240M${ic} 146V217`},{rk:'dx2',n:'X2 depósito',l:[78,234,224,234],p:[276,234],e:'M224 186V239'},{rk:'lc',n:'Lc',l:[ic,20,440,20],p:[(ic+440)/2,20],e:`M${ic} 14V${D.al}M440 14V${D.al}`},{rk:'y1',n:'Y1',l:[456,146,456,196],p:[452,172],e:'M440 146H462'}]});
+  if(gr)L.push({t:'Grúa',w:480,h:272,s:dibGrua(),c:cotasGrua()},{t:'Patas',w:480,h:240,s:dibGruaAlto(),c:cotasGruaAlto()});
+  if(ba)L.push({t:'Basculante',w:480,h:276,s:dibBas(B),c:cotasBas(B)});
+  if(hay('plx1'))L.push({t:'Plataforma',w:400,h:230,s:dibPlat(),c:cotasPlat()});
+  if(hay('ex1'))L.push({t:'Enganche',w:400,h:204,s:dibEng(bo),c:cotasEng(bo)});
+  L.push({t:'Ancho',w:400,h:192,s:trasera(30,88),c:[{...cotasAncho[0],rk:'ancho',n:'Ancho'}]},{t:'Depósito',w:460,h:176,s:dibDepo(),c:[{rk:'dl',n:'L',l:[60,154,250,154],p:[155,154],e:'M60 114V160M250 114V160'},{rk:'da',n:'A',l:[274,40,274,130],p:[278,85],e:'M250 40H310M250 130H310'},{rk:'db',n:'B',l:[310,154,400,154],p:[355,154],e:'M310 114V160M400 114V160'}]});
+  return L}
+function pintaRef(){if(!document.getElementById('rk-lt')){esqR.remove();return}
+  if(!esqR.isConnected||esqR.parentNode!==caj){const a=q('.atras',caj);a?a.after(esqR):caj.prepend(esqR)}
+  monta(esqR,'ref',esquemasRef(),[])}
+let RAFR=0;const luegoR=()=>{cancelAnimationFrame(RAFR);RAFR=requestAnimationFrame(pintaRef)};
+if(caj){new MutationObserver(m=>{if(m.some(x=>x.target===caj||x.target.matches&&x.target.matches('[data-rchk]')))luegoR()}).observe(caj,{childList:true,subtree:true});
+  caj.addEventListener('input',luegoR);caj.addEventListener('focusin',e=>{if(e.target.matches('[data-rk]')){FOCO=e.target;luegoR()}});caj.addEventListener('focusout',luegoR)}
+
 let ZK='',RAFZ=0;
-function amplia(x,M){ // el dibujo entra entero y se acerca a la parte del apartado
+function amplia(x,M){
+  if(pintaEsq(x,M)){zoom.classList.remove('hay');ZK='';return} // el dibujo entra entero y se acerca a la parte del apartado
   zoom.classList.toggle('hay',!!x.z);if(!x.z){ZK='';return}
   const z=x.z,k=x.num+M.n+M.tipo+JSON.stringify(M);if(ZK===k)return;const nuevo=!ZK.startsWith(x.num+M.n);ZK=k;
   zoom.innerHTML=(z[2]==='l'?lado:detras)(M);const s=q('svg',zoom),on=z[6].split(' ');qa('.p',s).forEach(g=>g.classList.toggle('on',on.includes(g.dataset.p)));
@@ -10144,6 +10304,12 @@ let RAF=0;const luego=()=>{if(!RAF)RAF=setTimeout(()=>{RAF=0;pinta()},60)};
 new MutationObserver(luego).observe(R,{attributes:true,attributeFilter:['data-vista','data-tpl']});
 new MutationObserver(luego).observe(q('#curCard'),{attributes:true,attributeFilter:['hidden']});
 document.addEventListener('toggle',e=>{if(e.target.matches('details.sec'))luego()},true);
+const aCota=g=>{const i=document.getElementById(g.dataset.cota);if(!i)return;FOCO=i;const E=g.closest('.d-esq');E._f=i;
+  if(E===esqR){const d=i.closest('details');if(d)d.open=true;const f=i.closest('.f')||i;f.scrollIntoView({block:'center'});i.focus({preventScroll:true})}else goTo(i);
+  const r=i.closest('.row,.f');if(r){r.classList.remove('d-aqui');void r.offsetWidth;r.classList.add('d-aqui')}};
+for(const E of [esq,esqR]){E.addEventListener('click',e=>{const g=e.target.closest('[data-cota]'),b=e.target.closest('[data-dib]');if(g)aCota(g);else if(b){EQ[E._k]=b.dataset.dib;FOCO=null;E===esqR?pintaRef():pinta()}});
+ E.addEventListener('keydown',e=>{const g=e.target.closest('[data-cota]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();aCota(g)}})}
+form.addEventListener('focusin',e=>{if(e.target.matches('[data-slot]')){FOCO=e.target;luego()}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ir],[data-m],[data-parte],.d-atras');if(!b)return;
   if(b.dataset.ir!==undefined){const k=+b.dataset.ir;if(vis()!=='cop')q('#curGo').click();ir(k)}
   else if(b.dataset.m)ir(secs().indexOf(abierto())+ +b.dataset.m);
