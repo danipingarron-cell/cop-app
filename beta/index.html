@@ -3707,6 +3707,11 @@ const CocLector=(()=>{
     // las de matriculación/circulación (17.1 y 17.2), más bajas a veces que las técnicas: en el COP de Palfinger van estas
     // (Daniel, 13 nov: «las de menor valor», como en la placa; Scania 26000 / 10000-9500-9500 frente a 31000 / 10000-10500-10500)
     r.mma_total=kg(valor('17.1'),60000);r.mma_ejes=masasEje('17.2',r.mma_total);
+    // MAN alemán: dos columnas («96/53/EC» y «ES»), con los datos en las líneas de abajo («… LADEN MASS 32000 32000», «A1 9000 9000»): la de ES (29 dic)
+    {const i1=pos('17.1'),i2=pos('17.2');if(i1>=0&&i2>i1&&/96\/53\/E[CG]\s+ES\b/.test(T[i1])){
+      const dos=/(?:^|\s)(\d{4,5}|-)\s+(\d{4,5})(?=\s|$)/,t=T.slice(i1+1,i2).map(x=>x.match(dos)).find(Boolean);if(t)r.mma_total=kg(+t[2],60000);
+      const ej=[];for(let k=i2+1;k<T.length&&k<=i2+9&&!/^17\.3/.test(T[k]);k++){const m=T[k].match(/(?:^|\s)A([1-6])\s+(?:\d{4,5}|-)\s+(\d{4,5})(?=\s|$)/);if(m)ej[+m[1]-1]=+m[2]}
+      if(ej.length>=2&&Array.from(ej).every(v=>v>=1000&&v<=30000))r.mma_ejes=ej}}
     // solo si cuadran con las técnicas: nunca más que ellas y los mismos ejes (si no, es otra cosa mal leída: «17.1 … N/A» cogía
     // el 172 de la línea de abajo; en el MAN alemán salen juntas las columnas «96/53/EC» y «ES»)
     if(r.mma_total!==null&&(r.mma_total<1000||(r.mmta_total&&r.mma_total>r.mmta_total)))r.mma_total=null;
@@ -3767,9 +3772,9 @@ const CocLector=(()=>{
     // «Homologación / CoC», como los pone la compañera («< 2213», «> 3680»; Daniel, 6 nov). Se busca la etiqueta (antes en la
     // línea que empieza por su número) y el número que la sigue; fuera de rango = mal leído: vacío. «(2600 para el transporte…)»
     // es una nota del COC español, no el dato
-    const LIM={longitud_max:['5.1',/H\S{1,2}chst\s?zul\S{1,2}ssige\s+L\S{1,2}nge|Longitud\s+m[aá]xima\s+(?:admisible|autorizada)|Max(?:imum)?\.?\s+permissible\s+length|Longueur\s+maximale/i,3000,20000],
-      anchura_max:['6.1',/H\S{1,3}chst\s?zu[li]\S{1,2}ssige\s+Breite|Anchura\s+m[aá]xima\s+(?:admisible|autorizada)|Max(?:imum)?\.?\s+permissible\s+width|Largeur\s+maximale/i,1500,2600],
-      altura_max:['7.1',/H\S{1,2}chst\s?zul\S{1,2}ssige\s+H\S{1,2}he|Altura\s+m[aá]xima\s+(?:admisible|autorizada)|Max(?:imum)?\.?\s+permissible\s+height|Hauteur\s+maximale/i,1500,4500],
+    const LIM={longitud_max:['5.1',/(?:H\S{1,2}chst|Gr\S{1,2}(?:ss|ß)te)\s?zul\S{1,2}ssige\s+L\S{1,2}nge|Longitud\s+m[aá]xima\s+(?:admisible|autorizada)|Max(?:imum)?\.?\s+permissible\s+length|Longueur\s+maximale/i,3000,20000],
+      anchura_max:['6.1',/(?:H\S{1,3}chst|Gr\S{1,2}(?:ss|ß)te)\s?zu[li]\S{1,2}ssige\s+Breite|Anchura\s+m[aá]xima\s+(?:admisible|autorizada)|Max(?:imum)?\.?\s+permissible\s+width|Largeur\s+maximale/i,1500,2600],
+      altura_max:['7.1',/(?:H\S{1,2}chst|Gr\S{1,2}(?:ss|ß)te)\s?zul\S{1,2}ssige\s+H\S{1,2}he|Altura\s+m[aá]xima\s+(?:admisible|autorizada)|Max(?:imum)?\.?\s+permissible\s+height|Hauteur\s+maximale/i,1500,4500],
       voladizo_tras_max:['12.1',/\S{1,2}berhang\s+hinten|(?:M[aá]ximo\s+)?voladizo\s+trasero\s+(?:m[aá]ximo\s+)?admisible|Voladizo\s+trasero\s+m[aá]ximo|Maximum\s+(?:permissible\s+)?rear\s+overhang|Max(?:imum)?\s+(?:permissible\s+)?rear(?=\s+\d{3,4}(?:\s|$))|Porte\S{0,2}\s?faux\s+arri\S{1,2}re\s+maxim/i,200,6000],
       masa_min:['15',/Mindestmasse\s+des\s+(?:Fahrzeug|vervo)|Masa\s+m[ií]nima\s+(?:admisible\s+)?del\s+veh[ií]culo\s+(?:complet|una\s+vez)|Minimum\s+mass\s+of\s+(?:the\s+)?(?:completed|veh\S*\s+when\s+compl|veh\S*(?=\s+\d{3,5}(?:\s|$)))|Masse\s+minimale\s+du\s+v/i,1000,40000]};
     const soloNum=/^\s*\(?\s*(?:mm|kg)?\s*\)?\s*[:\-]?\s*\d{1,2}[ .]?\d{3}\s*(?:mm|kg)?\s*$/i;
@@ -3782,7 +3787,7 @@ const CocLector=(()=>{
       const ini=new RegExp('^'+cod.replace('.','\\.')+'\\.?\\s'),cand=[];
       T.forEach((t,i)=>{if(re.test(t))cand.push(i)});cand.sort((x,y)=>ini.test(T[y])-ini.test(T[x]));
       for(const i of cand){const m=T[i].match(re),sig=T[i+1]&&soloNum.test(T[i+1])?' '+T[i+1]:'';
-        const v=(T[i].slice(m.index+m[0].length)+sig).match(/^\D{0,40}?(\d{1,2}[ .]\d{3}|\d{3,5})(?!\d)/);
+        const v=(T[i].slice(m.index+m[0].length)+sig).replace(/\(\d\)\s*(?=\d)/g,'').match(/^\D{0,40}?(\d{1,2}[ .]\d{3}|\d{3,5})(?!\d)/);
         if(!v||/\(\s*$/.test(v[0].slice(0,-v[1].length))){
           // el dato solo en la línea de encima («1820» y debajo «12.1 Maximum permissible rear overhang», Fuso 22 dic)
           if(!v&&i>0&&soloNum.test(T[i-1])&&!/\d/.test(T[i].slice(m.index+m[0].length))){const n=num(T[i-1]);if(n!==null&&n>=a&&n<=z){r[k]=n;break}}
@@ -3798,29 +3803,84 @@ const CocLector=(()=>{
     // neumáticos (punto 35), para la plantilla de Palfinger: por eje la primera combinación, «1: 385/65R22.5 - 160 K / 22.5x11.75»
     // → medida «385/65R 22.5» e índice de carga y velocidad «160K» (así los escribe Daniel; la letra siempre K, aunque el COC diga L)
     const nd=[],ni=[],i35=pos('35');
-    if(i35>=0){const b=[resto(T[i35])];for(let k=i35+1;k<T.length&&k<=i35+12&&(!esAncla(T[k])||/^\d{2}[.,:]\d\W*x\s*\d/i.test(T[k]));k++)b.push(T[k]); // «22.5 x 9.00» es la llanta, no el punto 22
+    if(i35>=0){const b=[resto(T[i35])];for(let k=i35+1;k<T.length&&k<=i35+12&&(!esAncla(T[k])||esRueda(T[k])||/^\d{2}[.,:]\d\W*x\s*\d/i.test(T[k]));k++)b.push(T[k]); // «22.5 x 9.00» es la llanta, no el punto 22
       // cada medida con lo que la sigue hasta la siguiente: el eje va delante («1:», «A1») o, si no se lee, es el siguiente;
       // el índice, sencillo o gemelo: «160 K», «164/- K» o «-/150 K» (MAN), «164/--, K» (Scania, tras la llanta)
       // «195/75 R 16C» (ligeros; el OCR lee a veces «1€C»); «107/105 R 16 x 5» no es una medida (índice y llanta)
-      const t=ORD(b.join(' ')).replace(/(\d{2})\s+-\s+(?=Z?R\s*\d)/g,'$1 ').replace(/(R\s*1)€(?=C)/g,'$16').replace(/(R\s*1\d)€/g,'$1C').replace(/(R\s*1\d)0(?=\s+\d{2,3}\s*\/)/g,'$1C'),ms=[...t.matchAll(/\d{3}\s*\/\s*\d{2}\s*Z?R\s*\d{2}(?:[.,]\d|C(?![A-Za-z]))?/g)];let e=-1;
+      const t=ORD(b.join(' ')).replace(/(\d{2})\s+-\s+(?=Z?R\s*\d)/g,'$1 ').replace(/(R\s*1)€(?=C)/g,'$16').replace(/(R\s*1\d)€/g,'$1C').replace(/(R\s*1\d)0(?=\s+\d{2,3}\s*\/)/g,'$1C'),ms=[...t.matchAll(new RegExp(RUEDA,'g'))];let e=-1;
       ms.forEach((m,k)=>{const antes=t.slice(Math.max(0,m.index-8),m.index),des=t.slice(m.index+m[0].length,k+1<ms.length?ms[k+1].index:t.length);
         const ej=antes.match(/(?:^|\s)(A?)([1-6])\s*([:.)]?)\s*$/);e=ej&&(ej[1]||ej[3]||!/\d\s*$/.test(antes.slice(0,-2)))?+ej[2]-1:e+1;if(e>5||nd[e])return;
-        nd[e]=m[0].replace(/\s+/g,'').replace(',','.').replace(/R(\d)/,'R $1');const lig=/C$/.test(m[0]);
-        const ix=des.match(/^[\s\-–,]*(?:\d{2}[.,]\d\s*x\s*\d{1,2}[.,]\d{1,2}\S*\s*(?:[A-Z]{1,3}\s*\d{1,3})?[\s,]*)?(?:(\d{2,3}\s*\/\s*\d{2,3})|(\d{2,3})\s*\/\s*-+|-+\s*\/\s*(\d{2,3})|(\d{2,3})(?=\s*[A-Z](?![a-z])))\s*[.,]?\s*(?:-\s*)*([A-Z])?(?![a-z])/);
-        if(ix&&ix[5])ni[e]=(ix[1]||ix[2]||ix[3]||ix[4]).replace(/\s+/g,'')+(lig&&ix[5]==='R'?'R':'K')})} // salvo la R de los ligeros (Fuso, 22 dic) // Daniel: la letra de velocidad siempre K
+        nd[e]=medida(m);const lig=!!m[8];
+        const ix=indice(des,lig);if(ix)ni[e]=ix})}
     // misma medida en dos ejes y el índice de uno mal leído o sin leer («113/11 R» y «113/111 R», furgoneta): el bueno en los dos
-    nd.forEach((m,e)=>{if(!m||!ni[e])return;nd.forEach((m2,f)=>{if(f!==e&&m2===m&&(!ni[f]||(ni[f].length<ni[e].length&&ni[e].startsWith(ni[f].slice(0,-1)))))ni[f]=ni[e]})});
+    nd.forEach((m,e)=>{if(!m||!ni[e])return;nd.forEach((m2,f)=>{if(f!==e&&m2===m&&((!ni[f]&&/\//.test(ni[e]))||(ni[f]&&ni[f].length<ni[e].length&&ni[e].startsWith(ni[f].slice(0,-1)))))ni[f]=ni[e]})});
     r.neumaticos=nd.length?Array.from(nd,v=>v||null):null;
     r.indices_carga=ni.length?Array.from(ni,v=>v||null):null;
     return r;
   }
-  const leer=items=>campos(lineas(items));
+  function leer(items){const r=campos(lineas(items));
+    const n=(r.mmta_ejes||r.mma_ejes||[]).length,p=ruedas(items,n),ll=a=>(a||[]).filter(Boolean).length;
+    if(p&&ll(p.nd)>=ll(r.neumaticos)){r.neumaticos=Array.from(p.nd,v=>v||null);const ni=Array.from(p.ni,(v,e)=>v||(r.neumaticos[e]&&r.indices_carga&&r.indices_carga[e])||null);
+      p.nd.forEach((m,e)=>{if(m&&!ni[e]){const f=p.nd.findIndex((o,q)=>o===m&&/\//.test(ni[q]||''));if(f>=0)ni[e]=ni[f]}});
+      r.indices_carga=ll(ni)?Array.from(ni,v=>v||null):null}
+    return r}
   const WMI_MARCA={VF6:/RENAULT/i,VF1:/RENAULT/i,VF8:/RENAULT/i,VS5:/RENAULT/i,WDB:/MERCEDES/i,WDF:/MERCEDES/i,WDD:/MERCEDES/i,W1T:/MERCEDES/i,W1V:/MERCEDES/i,
     WMA:/\bMAN\b/i,WMW:/\bMAN\b/i,YS2:/SCANIA/i,XLR:/DAF/i,YV2:/VOLVO/i,YV1:/VOLVO/i,YV3:/VOLVO/i,ZCF:/IVECO/i,ZCN:/IVECO/i,VNE:/IVECO/i,JLF:/FUSO|MITSUBISHI/i,
     JL6:/FUSO|MITSUBISHI/i,TYB:/FUSO|MITSUBISHI/i,WF0:/FORD/i,NM0:/FORD/i,WV1:/VOLKSWAGEN|\bVW\b/i,WV2:/VOLKSWAGEN|\bVW\b/i,ZFA:/FIAT/i,JTF:/TOYOTA/i,SB1:/TOYOTA/i,
     NLR:/ISUZU/i,JAA:/ISUZU/i,JAL:/ISUZU/i,VV1:/LECITRAILER/i,DHK:/DEVELON/i,DWG:/DEVELON/i};
   function vinMarca(r){if(!r||!r.bastidor||!r.marca)return r;const b=String(r.bastidor),ws=Object.entries(WMI_MARCA).filter(([,m])=>m.test(r.marca)).map(([w])=>w),w0=b.slice(0,3);
     if(b.length===17&&ws.length&&!ws.includes(w0)){const c=ws.filter(w=>[...w].filter((x,k)=>x!==w0[k]).length===1);if(c.length===1)r.bastidor=c[0]+b.slice(3)}return r}
+  // ---- neumáticos ----
+  // medida con perfil («385/65R22.5», «195/75 R 16C») o sin él («13R22.5», «11 R 22,5», «12.00 R 20», «9.5R17.5»; COC de Renault, 29 dic)
+  const RUEDA='(?:(\\d{3})\\s*\\/\\s*(\\d{2})\\s*-?\\s*Z?R\\s*(\\d{2})(?:\\s*[.,]\\s*(\\d))?|(?<![\\d\\/.,*])((?:[6-9]|1[0-4])(?:[.,]\\d{1,2})?)\\s*Z?R\\s*(15|16|17|19|20|22|24)(?!\\d)(?:\\s*[.,]\\s*(5)(?!\\d))?(?=[\\s;,.\\-–(C]|$))(C(?![A-Za-z]))?';
+  const medida=m=>m[1]?`${m[1]}/${m[2]}R ${m[3]}${m[4]?'.'+m[4]:''}${m[8]||''}`:`${m[5].replace(',','.')}R ${m[6]}${m[7]?'.'+m[7]:''}${m[8]||''}`;
+  const esRueda=t=>new RegExp(RUEDA).test(t);
+  // índice de carga detrás de la medida: «164 K», «164/- K» o «-/150 K» (MAN), «164/--, K» (Scania, tras la llanta), «(127 - J)» (Lecitrailer),
+  // «164 \\ K» (DAF), «107/105 R» (ligeros). Daniel: la letra de velocidad siempre K, salvo la R de los ligeros
+  const IXR=/^[\s\-–,;(\\|]*(?:\d{2}[.,]\d\s*x\s*\d{1,2}[.,]\d{1,2}\S*\s*(?:[A-Z]{1,3}\s*\d{1,3})?[\s,]*)?(?:(\d{2,3}\s*\/\s*\d{2,3})|(\d{2,3})\s*\/\s*-+|-+\s*\/\s*(\d{2,3})|(\d{2,3})(?=[\s\-–\\|]*[A-Z](?![a-z])))\s*[.,]?\s*(?:[-–\\|]\s*)*([A-Z])?(?![a-z])/;
+  const indice=(t,lig)=>{const ix=String(t).replace(/€/g,'G').replace(/(\d{3})\s+[1I|\\]\s*(?=[A-Z]\d)/,'$1 ').match(IXR);if(!ix)return null;const v=(ix[1]||ix[2]||ix[3]||ix[4]).replace(/\s+/g,''),ns=v.split('/').map(Number);
+    return ix[5]&&ns.every(n=>n>=70&&n<=180)?v+(lig&&ix[5]==='R'?'R':'K'):null};
+  // punto 35 por su sitio en la página: cada medida con el número de su eje (delante, o al lado en las tablas de Mercedes) y, si no lo lleva,
+  // en orden de lectura; el índice va detrás o debajo (DAF)
+  const puntos35=items=>{const s=i=>String(i.s).trim(),fila=i=>items.filter(j=>j.pg===i.pg&&j.x>=i.x-2&&Math.abs(j.y-i.y)<(i.h||8)*2.2).map(s).join(' ');
+    const n=items.filter(i=>/^35\b\.?(?!\s*[\d.,])/.test(s(i))).filter(i=>/neum|tyre|tire|reifen|pneu|wheel|rueda|rad/i.test(fila(i)));if(n.length)return n;
+    // sin el «35» (el OCR se lo come a veces, DAF): por su letrero, «Combinación de neumático y rueda», «Reifen-/Radkombination», «Tyre/wheel combination»
+    const L=items.filter(i=>/^\W*(comb\S*|reifen\S*|t[yv]re\S*|tire\S*|pneu\S*)$/i.test(s(i))).filter(i=>{const t=items.filter(j=>j.pg===i.pg&&j.x>=i.x-2&&Math.abs(j.y-i.y)<(i.h||8)*.8).sort((p,q)=>p.x-q.x).map(s).join(' ');
+      return /(neum|reifen|t[yv]re|tire|pneu)/i.test(t)&&/(rueda|rad(?!i)|wheel|roue)/i.test(t)&&/comb|komb/i.test(t)}).sort((p,q)=>p.pg-q.pg||p.y-q.y);
+    return L.length?[{...L[0],letrero:true}]:[]};
+  const finRuedas=(items,a)=>items.filter(j=>j.pg===a.pg&&j.x-a.x<15&&j.x-a.x>(a.letrero?-60:-15)&&j.y>a.y+4&&/^(3[6-9]|4\d)\b/.test(String(j.s).trim())).map(j=>j.y).sort((x,y)=>x-y)[0]||a.y+110;
+  function ruedas(items,nEjes,zona){ // zona: el punto 35 ya localizado (la tira releída)
+    const s=i=>String(i.s).trim(),ini=zona?[zona]:puntos35(items);
+    let mejor=null;
+    for(const a of ini){const fin=a.y1||finRuedas(items,a);
+      const b=items.filter(j=>j.pg===a.pg&&j.x>=a.x-5&&j.y>=a.y-(a.h||8)&&j.y<fin-2&&s(j));if(!b.length)continue;
+      const F=[],bajo=j=>(j.h||8)<4; // los guiones sueltos no abren fila: van a la más cercana
+      for(const j of b.filter(j=>!bajo(j)).sort((p,q)=>p.y-q.y)){const f=F.find(f=>Math.abs(f.y-j.y)<Math.max(2.5,(j.h||8)*.45));if(f)f.its.push(j);else F.push({y:j.y,its:[j]})}
+      for(const j of b.filter(bajo)){const f=[...F].sort((p,q)=>Math.abs(p.y-j.y)-Math.abs(q.y-j.y))[0];if(f&&Math.abs(f.y-j.y)<8)f.its.push(j)}
+      F.sort((p,q)=>p.y-q.y);
+      const M=[];
+      F.forEach((f,k)=>{let t='';const X=[];f.its.sort((p,q)=>p.x-q.x).forEach(j=>{const u=s(j);if(t){t+=' ';X.push(j.x)}for(let q=0;q<u.length;q++)X.push(j.x+(j.w||0)*q/u.length);t+=u});f.t=t;f.X=X;
+        const t2=t.replace(/(R\s*1)€(?=C)/g,'$16').replace(/(R\s*1\d)€/g,'$1C').replace(/(R\s*1\d)0(?=\s+\d{2,3}\s*\/)/g,'$1C');
+        const ms=[...t2.matchAll(new RegExp(RUEDA,'g'))];
+        ms.forEach((m,q)=>{const p=q?ms[q-1].index+ms[q-1][0].length:0,sig=q+1<ms.length?ms[q+1].index:t2.length;
+          M.push({f:k,y:f.y,x:X[m.index],x2:X[Math.min(X.length-1,m.index+m[0].length)],h:f.its[0].h||8,med:medida(m),lig:!!m[8],antes:t2.slice(p,m.index),des:t2.slice(m.index+m[0].length,sig),
+            ix:indice(t2.slice(m.index+m[0].length,sig),!!m[8])})})});
+      if(!M.length)continue;
+      const sueltos=b.filter(j=>/^[A]?[1-6][.:]?$/.test(s(j)));
+      for(const m of M){
+        if(!m.ix){const f=F[m.f+1];if(f&&f.y-m.y<m.h*2.6&&!esRueda(f.t)){const c=[...f.t].filter((_,q)=>f.X[q]>=m.x-18&&f.X[q]<=m.x2+25).join('').trim();m.ix=indice(c.replace(/^[^\d\-–]+/,''),m.lig)}}
+        const e=m.antes.match(/(?:^|[\s:;(])(?:A|Ejes?\s*|Axle\s*|Achse\s*)?([1-6])(?:st|nd|rd|th|[º°])?\s*([:.)]?)\s*$/i);
+        // «(eje 1, 2)»: la fila es de esos dos ejes, una columna para cada uno (DAF)
+        const par=m.antes.match(/([1-6])\s*[,\-–]\s*([1-6])\s*\)?\s*$/),pre=M.find(o=>o!==m&&o.f===m.f&&o.par);
+        if(par&&/\b(ejes?|axles?|achsen?|essieux?|ass[ei])\b/i.test(m.antes)){m.par=[+par[1],+par[2]];m.e=m.par[0]}
+        else if(pre&&!m.antes.trim())m.e=pre.par[1];
+        else if(e)m.e=+e[1];else{const l=sueltos.filter(j=>j.x<m.x&&j.x>m.x-160&&Math.abs(j.y-m.y)<m.h*1.7&&!M.some(o=>o!==m&&Math.abs(o.y-m.y)<m.h&&o.x>j.x&&o.x<m.x)).sort((p,q)=>q.x-p.x)[0];if(l)m.e=+s(l).replace(/\D/g,'')}}
+      const es=M.map(m=>m.e),bien=es.every(Boolean)&&new Set(es).size===es.length;
+      const nd=[],ni=[];
+      if(M.length===1&&!(bien&&!/\d\s*[-–]\s*$/.test(M[0].antes))&&nEjes>1)for(let e=0;e<nEjes;e++){nd[e]=M[0].med;if(M[0].ix)ni[e]=M[0].ix} // una sola medida sin eje («8 - 265/70 R 19.5»): la misma en todos
+      else M.forEach((m,k)=>{const e=bien?m.e-1:k;if(e<6&&!nd[e]){nd[e]=m.med;if(m.ix)ni[e]=m.ix}});
+      if(!mejor||nd.filter(Boolean).length>mejor.nd.filter(Boolean).length)mejor={nd,ni}}
+    return mejor}
   const cuantos=r=>Object.values(r).filter(v=>v!==null&&v!==undefined).length;
   // hoja de emisiones de CO2 (información para el cliente, Reglamento 2017/2400): a veces llega en lugar del COC.
   // Solo trae bastidor (1.1.1), categoría (1.1.2), MMTA (1.1.4) y modelo (1.1.7); va en alemán/inglés o en español
@@ -3949,20 +4009,20 @@ const CocLector=(()=>{
     const nd=[],ni=[],ejes=its.filter(i=>/^Eje\s*\d/i.test(String(i.s).trim()));
     if(ejes.length){const x0=Math.min(...ejes.map(i=>i.x))-paso*3,y0=Math.min(...ejes.map(i=>i.y))-paso*2,y1=Math.max(...ejes.map(i=>i.y))+paso*3;
       const t=filasTexto(its.filter(i=>i.x>=x0&&i.y>=y0&&i.y<=y1),paso*.5).join(' ');
-      for(const m of t.matchAll(/Eje\s*(?:([1-6lI|])\s*:?|:)\s*(?:\d{1,2}\s*\/\s*)?(\d{3}\s*\/\s*\d{2,3}\s*Z?R\s*\d{2}(?:[.,]\d)?)\s*\(?\s*(\d{2,3}(?:\s*\/\s*\d{2,3})?)?\s*([A-Z])?/g)){
+      for(const m of t.matchAll(/Eje\s*(?:([1-6lI|])\s*:?|:)\s*(?:\d{1,2}\s*\/\s*)?(\d{3}\s*\/\s*\d{2,3}\s*Z?R\s*\d{2}(?:[.,]\d)?|(?:[6-9]|1[0-4])(?:[.,]\d{1,2})?\s*Z?R\s*(?:1[5-79]|2[024])(?:[.,]5)?)\s*\(?\s*(\d{2,3}(?:\s*\/\s*\d{2,3})?)?\s*([A-Z])?/g)){
         /* «Ejel:» es el eje 1, y «Eje:» sin cifra también si es el primero (MAN, 22 dic) */
         if(!m[1]&&nd.length)continue;const e=(m[1]&&/\d/.test(m[1])?+m[1]:1)-1;if(nd[e])continue;nd[e]=m[2].replace(/\s+/g,'').replace(',','.').replace(/R(\d)/,'R $1');if(m[3])ni[e]=m[3].replace(/\s+/g,'')+'K'}} // Daniel: la letra siempre K
     // L.2 y Observaciones con el eje delante de cada medida: «12 - Eje 1º y 2º 385/65R22.5 164K» (Volvo; el OCR lee «19 y 29»),
     // «** Eje 3º y 4º: 315/80R22,5 156/150 K», «Neum. Eje 2. 04 315/80 R 22,5 ---/145 G»; L.2 sin eje es el eje 1 («02 385/65 R
     // 22,5 160/--- G», Mercedes). Las medidas sin eje delante («Neumáticos opcionales: …») no cuentan
-    if(!nd.length){const MED=/(\d{3})\s*\/\s*(\d{2})\s*Z?R\s*(\d{2})(?:\s*[.,]\s*(\d))?(C(?![A-Za-z]))?/g; // «195/75 R 16C» (Fuso)
+    if(!nd.length){const MED=new RegExp(RUEDA,'g'); // «195/75 R 16C» (Fuso), «13 R 22,5»
       const IX=/^[\s,:;*]*(?:(\d{2,3})\s*\/\s*(\d{2,3})|(\d{2,3})\s*\/\s*-+|-+\s*\/\s*(\d{2,3})|(\d{2,3}))(?!\d)\s*([A-Z])?/;
       const eje=a=>{const m=a.match(/Ejes?\s*\.?\s*(\d)(?:[º°o9?%ª](?!\d))?\.?\s*(?:(?:y|e|,|-|a)\s*(\d)(?:[º°o9?%ª](?!\d))?)?[\s.:;,*-]*(?:\d{1,2}\s*)?$/i);
         if(!m)return null;const a1=+m[1],a2=m[2]?+m[2]:a1;return a1>=1&&a2>=a1&&a2<=6?[a1,a2]:null};
       const poner=(t,def)=>{const ms=[...t.matchAll(MED)];ms.forEach((m,k)=>{
         const antes=t.slice(k?ms[k-1].index+ms[k-1][0].length:0,m.index).slice(-30);let ej=eje(antes);
         if(!ej&&def&&!k)ej=def;if(!ej)return;
-        const med=`${m[1]}/${m[2]}R ${m[3]}${m[4]?'.'+m[4]:''}${m[5]||''}`,ix=t.slice(m.index+m[0].length).match(IX);
+        const med=medida(m),ix=t.slice(m.index+m[0].length).match(IX);
         // la letra, K (Daniel); salvo una R bien leída, la de los ligeros («107/105 R», Fuso 22 dic)
         const ind=ix&&(ix[1]?ix[1]+'/'+ix[2]:ix[3]||ix[4]||ix[5]);
         for(let e=ej[0];e<=ej[1];e++)if(!nd[e-1]){nd[e-1]=med;if(ind)ni[e-1]=ind+(ix[6]==='R'?'R':'K')}})};
@@ -3974,7 +4034,7 @@ const CocLector=(()=>{
     r.indices_carga=ni.length?Array.from(ni,v=>v||null):null;
     return r;
   }
-  return {lineas,campos,leer,cuantos,vinMarca,esHojaCO2,hojaCO2,esFichaC,fichaC};
+  return {lineas,campos,leer,ruedas,zonaRuedas:items=>puntos35(items).map(a=>({pg:a.pg,x:a.letrero?Math.max(0,a.x-40):a.x,y:a.y,h:a.h||8,y1:finRuedas(items,a)})),cuantos,vinMarca,esHojaCO2,hojaCO2,esFichaC,fichaC};
 })();
 if(typeof module!=='undefined')module.exports=CocLector;
 
@@ -4271,6 +4331,9 @@ async function tiraCodigos(h,its,pg){
   }else{ // COC: de la marca (0.1) a la denominación (0.2.1), por sus etiquetas
     const v=its.filter(i=>/^\W?Varia(nte?|nt[ea]?)\W*$/i.test(s(i))).sort((a,b)=>a.y-b.y||a.x-b.x)[0],r=its.filter(i=>/^\W?Versi[oó]n\W*$/i.test(s(i))&&(!v||i.y>v.y-8)).sort((a,b)=>a.y-b.y)[0];
     if(!v&&!r)return null;const a=v||r,b=r&&r.y-a.y<60?r:a;y0=a.y-50;y1=b.y+54}
+  return leerTira(h,pg,k,x0,x1,y0,y1);
+}
+async function leerTira(h,pg,k,x0,x1,y0,y1){ // esa franja de la página, con el lector de las fotos
   y0=Math.max(0,y0);y1=Math.min(h.height*k,y1);if(y1-y0<20||x1-x0<60)return null;
   const c=document.createElement('canvas');c.width=Math.round((x1-x0)/k);c.height=Math.round((y1-y0)/k);const X=c.getContext('2d');X.fillStyle='#fff';X.fillRect(0,0,c.width,c.height);
   X.drawImage(h,-Math.round(x0/k),-Math.round(y0/k));
@@ -4284,6 +4347,46 @@ async function tiraCodigos(h,its,pg){
     const tx=l.t.replace(/(^|\s)([A-Z0-9]{4,})\s?[-–]\s?([A-Z0-9]{8,})\s?[-–]\s?([A-Z0-9]{12,})$/,'$1$2 - $3 - $4');
     for(const m of tx.matchAll(/\S+/g))out.push({pg,s:m[0],x:X0+L*m.index/n,y:Y+H*.3,w:L*m[0].length/n,h:H*.75,sc:l.sc})}
   return out.length?{pg,x0,x1,y0,y1,its:out}:null;
+}
+// 29 dic: el punto 35 (neumáticos) de los COC escaneados, letra pequeña en tablas, también se relee («253/T5RI7.» de un Isuzu es 235/75R17.5)
+async function tiraRuedas(h,its,pg){
+  if(typeof LectorLocal==='undefined'||!LectorLocal._||!its.length||CocLector.esFichaC(its))return null;
+  const k=(h.height>h.width?595:842)/h.width,out=[];
+  for(const z of CocLector.zonaRuedas(its).slice(0,2)){const t=await leerTira(h,pg,k,Math.max(0,z.x-6),h.width*k,z.y-z.h*2,z.y1+2);if(t)out.push({z,its:t.its})}
+  return out.length?out:null;
+}
+// las medidas y masas que el de texto deja vacías (letra de matriz de puntos, columnas estrechas) se releen: solo esas filas de la página
+const COC_FILAS=[['4.1','distancia_ejes'],['5.1','longitud_max'],['5.2'],['5.3'],['6.1','anchura_max'],['7.1'],['8'],['12.1','voladizo_tras_max'],['13'],['13.3'],['14'],['14.1'],['15','masa_min'],['15.1'],['16'],
+  ['16.1','mmta_total'],['16.2','mmta_ejes'],['16.3'],['16.4','mmtc'],['17'],['17.1'],['17.2'],['18'],['18.1']];
+const cocFalta=v=>v===null||v===undefined||(Array.isArray(v)&&v.some(x=>x===null||x===undefined));
+async function tiraMedidas(h,its,pg){
+  if(typeof LectorLocal==='undefined'||!LectorLocal._||!its.length||CocLector.esFichaC(its))return null;
+  const k=(h.height>h.width?595:842)/h.width,s=i=>String(i.s).trim(),d=CocLector.leer(its);
+  // dónde está cada punto: el número al principio de la fila (o de la segunda columna de la hoja), y en su orden de arriba abajo
+  const ini=i=>!its.some(j=>j!==i&&Math.abs(j.y-i.y)<5&&j.x<i.x&&i.x-j.x-j.w<25),P=[];let y=0;
+  COC_FILAS.forEach(([c],n)=>{const i=its.filter(i=>i.y>y&&s(i).replace(',','.').replace(/[.:]+$/,'')===c&&ini(i)).sort((a,b)=>a.y-b.y)[0];if(i){P[n]=i;y=i.y}});
+  if(P.filter(i=>i&&/\d[.,]\d/.test(i.s)).length<2)return null;
+  const Z=[];COC_FILAS.forEach(([,c],n)=>{if(!c||!cocFalta(d[c]))return;
+    const sig=P.slice(n+1).find(Boolean),a=P[n]||P.slice(0,n).filter(Boolean).pop();if(!a||(!P[n]&&!sig))return;
+    const fila=its.filter(i=>Math.abs(i.y-a.y)<a.h).sort((p,q)=>p.x-q.x).map(s).join(' ');if(P[n]&&(/(^|\s)N\s?[.\/]?\s?A\.?\s*$/i.test(fila)||(c==='mmtc'&&/(^|\s)[-—]+\s*$/.test(fila))))return; // no lo lleva
+    const y0=a.y-a.h*4,y1=Math.max(a.y+50,Math.min(sig?sig.y+a.h*.5:1e9,a.y+130));const u=Z[Z.length-1];if(u&&y0<u[1]+12)u[1]=Math.max(u[1],y1);else Z.push([y0,y1,a.x>h.width*k*.4?a.x-12:0])});
+  const out=[];for(const [a,b,x] of Z){const t=await leerTira(h,pg,k,x,h.width*k,a,b);if(t)out.push(...t.its)}
+  out.forEach(i=>{i.s=i.s.replace(/^p\S{0,2}m{1,2}[il1]s{1,2}[il1]b[il1]e$/i,'permissible')});
+  return out.length?out:null;
+}
+function cocMedidas(d,pags){
+  const t=(pags||[]).flatMap(h=>h.medidas||[]).filter(i=>i.sc>=0.85);if(!t.length)return;const e=CocLector.leer(t);
+  for(const [,c] of COC_FILAS){if(!c||!cocFalta(d[c])||cocFalta(e[c]))continue;
+    if(Array.isArray(d[c])&&(d[c].length>e[c].length||d[c].some((v,j)=>v&&v!==e[c][j])))continue; // lo ya leído tiene que coincidir
+    d[c]=e[c]}
+  const T=d.mmta_total,E=d.mmta_ejes;if(T&&E&&E.every(v=>v)&&T>1.3*E.reduce((a,v)=>a+v,0))d.mmta_total=null;
+}
+// los neumáticos de la tira mandan si salen los de tantos ejes como con el lector de texto, o más; el índice que no salga, el del otro
+function cocRuedas(d,pags){
+  const ll=a=>(a||[]).filter(Boolean).length,n=(d.mmta_ejes||d.mma_ejes||[]).length;
+  for(const h of pags||[])for(const {z,its} of h.ruedas||[]){const p=CocLector.ruedas(its.filter(i=>i.sc>=0.8),n,z);if(!p||ll(p.nd)<ll(d.neumaticos)||(n&&p.nd.length>n))continue;
+    const nd=Array.from(p.nd,v=>v||null),ni=nd.map((m,e)=>m?p.ni[e]||(d.neumaticos&&d.neumaticos[e]===m&&d.indices_carga&&d.indices_carga[e])||null:null);
+    d.neumaticos=nd;d.indices_carga=ll(ni)?ni:d.indices_carga||null}
 }
 const COC_COD=['tipo','variante','version','denominacion_comercial'];
 // los datos del COC o de la ficha: los del lector de texto y, en los códigos, los de la tira
@@ -4303,10 +4406,11 @@ function cocDatos(items,pags){
       const la=String(a||'').replace(/\s/g,'').length,lb=String(b).replace(/\s/g,'').length;
       if(!a||(lb>=la-(sc(b)>0.93?2:1)&&!String(b).startsWith(a+' ')))d[k]=b}
   }
+  try{cocMedidas(d,pags);cocRuedas(d,pags)}catch(e){console.warn('ruedas',e)}
   return d;
 }
 async function ocrPagina(h,pg){ // el lector del móvil, una página ya derecha
-  h.tira=null;if(!h.escaneo){const its=await ocrTrozos(FotoPrep.preparar(h),pg);try{h.tira=await tiraCodigos(h,its,pg)}catch(e){console.warn('tira',e)}return its}
+  h.tira=h.ruedas=h.medidas=null;if(!h.escaneo){const its=await ocrTrozos(FotoPrep.preparar(h),pg);try{h.tira=await tiraCodigos(h,its,pg);h.ruedas=await tiraRuedas(h,its,pg);h.medidas=await tiraMedidas(h,its,pg)}catch(e){console.warn('tira',e)}return its}
   // COC con el cero tachado (Ø) de algunas letras de máquina (Isuzu, 19 nov): se buscan en una copia limpia (fondo igualado y umbral
   // oscuro, sin la mediana, para que el aro no se rompa con el rayado); si salen muchos, la página se lee ampliada ×1,5 con los ceros
   // arreglados. Los demás COC escaneados se leen como antes: limpios, sin la trama de puntos, y con el OCR que busca texto suelto
@@ -4315,7 +4419,7 @@ async function ocrPagina(h,pg){ // el lector del móvil, una página ya derecha
   if(ceroBarrado(im.data,b.width,b.height)>=10){cero=true;g=FotoPrep.plano(copiaLienzo(h,1.5));const c=copiaLienzo(g),im2=binLimpia(c,120);
     ceroBarrado(im2.data,c.width,c.height,true);c.getContext('2d').putImageData(im2,0,0);its=await ocrTrozos(c,pg,'11')}
   else its=await ocrTrozos(Hoja.sinMotas(FotoPrep.escaneo(h)),pg,'11');
-  await releerCodigos(g,its,cero,h);try{h.tira=await tiraCodigos(h,its,pg)}catch(e){console.warn('tira',e)}return its;
+  await releerCodigos(g,its,cero,h);try{h.tira=await tiraCodigos(h,its,pg);h.ruedas=await tiraRuedas(h,its,pg);h.medidas=await tiraMedidas(h,its,pg)}catch(e){console.warn('tira',e)}return its;
 }
 function cocMitades(h){ // la página entera y sus mitades de arriba y de abajo, solapadas y ampliadas (la letra pequeña llega nítida)
   const corta=(y0,y1)=>{const c=document.createElement('canvas');c.width=h.width;c.height=Math.round(y1-y0);c.getContext('2d').drawImage(h,0,-Math.round(y0));return {img:c,max:2000}};
@@ -4476,7 +4580,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
   }catch(e){}
 // «Pregúntale a Claude» quitado (lo pidió Daniel, 25 oct); queda la versión bajo el inicio
-{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Beta del 29 dic, 10:26 (sobre la versión del 29 dic, 10:24)';$('#homeNote').after(v);}
+{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Beta del 29 dic, 10:50 (sobre la versión del 29 dic, 10:50)';$('#homeNote').after(v);}
 // COC compartido desde otra app del móvil (Archivos, Outlook, WhatsApp…: «Compartir» → COP). El service worker lo deja en la
 // caché «cop-compartido» y abre la app con ?compartido=N; aquí se recoge y sigue igual que «Añadir COC» desde el inicio
 async function recibirCompartido(){
@@ -5140,6 +5244,7 @@ Devuelve solo JSON: {"valores":["uno por casilla, en el mismo orden"],"textos":[
     return c.length?c.sort((a,b)=>b.h-a.h)[0].n:''}
   // contraseña de las bandas reflectantes como la quiere Daniel (23 nov): «E4 104R-000001» (la E del país delante; si no se lee, E4)
   function bandaE(v){v=norm(v);const m=v.match(/^(?:[Ee]\s?(\d{1,2})\W{0,3})?104\s?R\s?-?\s?(\S+)/i);return m?'E'+(m[1]||'4')+' 104R-'+m[2]:v}
+  const SIN_PERFIL=/(?<![\d\/.,])((?:[89]|1[0-4])(?:[.,]\d{1,2})?)\s*R\s*(17[.,]5|19[.,]5|20|22[.,]5|24)(?!\d)/i; // «13 R 22.5», sin perfil (29 dic)
   function proponer(cl,lin){
     const all=lin.map(l=>l.t).join('\n'),una=all.replace(/\n/g,' ');let m;
     if(cl==='marca'){const v=marcaVeh(lin);if(v)return v}
@@ -5150,8 +5255,9 @@ Devuelve solo JSON: {"valores":["uno por casilla, en el mismo orden"],"textos":[
       case 'categoria':m=una.match(/\b([NO][1-4]G?)\b/);return m?m[1]:'';
       case 'cabina':m=una.match(/\b(CORTA|MEDIA|CON LITERA|DOBLE)\b/i);return m?m[1].toUpperCase():'';
       case 'vin':return bastidorDe(lin);
-      case 'neum':m=una.match(/(\d{3})\s*\/\s*(\d{2})\s*R\s*(\d{2}(?:[.,]\d)?)/i);return m?`${m[1]}/${m[2]}R ${m[3].replace(',','.')}`:'';
-      case 'indice':{const s=una.replace(/(\d{3})\s*\/\s*(\d{2})\s*R\s*\d{2}(?:[.,]\d)?/ig,' ');
+      case 'neum':m=una.match(/(\d{3})\s*\/\s*(\d{2})\s*R\s*(\d{2}(?:[.,]\d)?)/i);if(m)return `${m[1]}/${m[2]}R ${m[3].replace(',','.')}`;
+        m=una.match(SIN_PERFIL);return m?`${m[1].replace(',','.')}R ${m[2].replace(',','.')}`:'';
+      case 'indice':{const s=una.replace(/(\d{3})\s*\/\s*(\d{2})\s*R\s*\d{2}(?:[.,]\d)?/ig,' ').replace(SIN_PERFIL,' ');
         m=s.match(/\b(\d{3})(?:\s*\/\s*\d{3})?\s?([F-N])\b/);return m?m[1]+'K':''} // Daniel: la letra de velocidad siempre K
       case 'maquina':{
         // etiqueta de Palfinger: el modelo es la línea de debajo del logotipo (12 nov: con la pegatina «PAL180» al lado cogía esa)
