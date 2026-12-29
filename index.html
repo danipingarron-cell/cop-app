@@ -10,7 +10,7 @@
 </head><body>
 <title>Plantilla COP</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" media="print" onload="this.media=`all`" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: una columna de trabajo, barra fija arriba con el vehículo y el botón de generar; secciones plegables como las páginas del Word. */
 :root{
@@ -200,7 +200,7 @@ input.t.pilcop{border:2px dashed var(--accent)!important}
 @media (max-width:520px){input.t{width:7.5em} .lbl.first{flex-basis:100%} .actions button,.filebtn{font-size:13px;padding:6px 9px} header.bar{padding-block:8px} .brand b{font-size:15px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" media="print" onload="this.media=`all`" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap">
 <style>
 /* Estilo «App moderna» (copia aparte de la app, elegido por Daniel): gris suave, tarjetas con sombra, esquinas redondas, botones píldora */
 :root{--bg:#f2f2f7;--panel:#ffffff;--ink:#1c1c1e;--muted:#6e6e73;--line:#e5e5ea;--accent:#4f46e5;--accent-soft:#eef0ff;
@@ -2132,6 +2132,8 @@ async function initCoc(){
 }
 
 (async function init(){
+  // con la red lenta la página llega a trozos: sin esperar al resto arrancaba a medias y los botones no respondían (Daniel, 29 dic, en el PC)
+  if(document.readyState==='loading')await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{once:true}));
   TPL_BYTES=b64ToBytes(TPL_B64);
   const z=await JSZip.loadAsync(TPL_BYTES);
   TPL_XML=await z.file('word/document.xml').async('string');
@@ -4434,7 +4436,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
   }catch(e){}
 // «Pregúntale a Claude» quitado (lo pidió Daniel, 25 oct); queda la versión bajo el inicio
-{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 29 dic, 09:45';$('#homeNote').after(v);}
+{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 29 dic, 10:21';$('#homeNote').after(v);}
 // COC compartido desde otra app del móvil (Archivos, Outlook, WhatsApp…: «Compartir» → COP). El service worker lo deja en la
 // caché «cop-compartido» y abre la app con ?compartido=N; aquí se recoge y sigue igual que «Añadir COC» desde el inicio
 async function recibirCompartido(){

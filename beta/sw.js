@@ -1,6 +1,6 @@
 /* BETA sin conexión. Solo gobierna /beta/. Sus cachés empiezan por «beta-cop-» y nunca borra las de la app de siempre; el lector de fotos y los
    vídeos de la ayuda los comparte con ella (mismas direcciones), para no bajarlos dos veces. */
-const V='beta-cop-500ac83b34',OCR='cop-ocr',AYU='cop-ayuda';
+const V='beta-cop-54c1131314',OCR='cop-ocr',AYU='cop-ayuda';
 const APP=['./','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable.png','apple-touch-icon.png','letras/barlow-latin-400-normal.woff2','letras/barlow-latin-500-normal.woff2','letras/barlow-latin-600-normal.woff2','letras/barlow-latin-700-normal.woff2','letras/barlow-semi-condensed-latin-600-normal.woff2','letras/barlow-semi-condensed-latin-700-normal.woff2',
   '../palfinger-datos.js','../pesaje-datos.js','../reformas-datos.js','../lib/pdfjs/pdf.min.js','../lib/pdfjs/pdf.worker.min.js','../lib/docx-preview.min.js'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(APP)).then(()=>self.skipWaiting())));
