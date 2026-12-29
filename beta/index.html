@@ -4476,7 +4476,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
   }catch(e){}
 // «Pregúntale a Claude» quitado (lo pidió Daniel, 25 oct); queda la versión bajo el inicio
-{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Beta del 29 dic, 10:21 (sobre la versión del 29 dic, 10:21)';$('#homeNote').after(v);}
+{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Beta del 29 dic, 10:26 (sobre la versión del 29 dic, 10:24)';$('#homeNote').after(v);}
 // COC compartido desde otra app del móvil (Archivos, Outlook, WhatsApp…: «Compartir» → COP). El service worker lo deja en la
 // caché «cop-compartido» y abre la app con ?compartido=N; aquí se recoge y sigue igual que «Añadir COC» desde el inicio
 async function recibirCompartido(){
@@ -7475,7 +7475,10 @@ ${sello()?'':selloHtml()}<button type="button" class="primary gen" data-pcrear>C
    sin grúa no sale la hoja de la grúa. Las plantillas no tienen casillas: el PDF se hace escribiendo cada dato encima de su raya
    (pdf-lib de pesaje-datos.js; plantillas y dibujos en reformas-datos.js). Al tocar una cota sale su dibujo con la cota marcada en rojo
    y de dónde a dónde se mide. En las medidas vale escribir una suma («1350+290» → 1640).
-   Se guardan en el móvil (IndexedDB «cop-reformas») y no se borran solos. Va después de pesaje.js. */
+   Se guardan en el móvil (IndexedDB «cop-reformas») y no se borran solos. Va después de pesaje.js.
+   29 dic: en cualquier reforma se pueden añadir las hojas «12. Carrocería basculante» (Dossier adicional basculante N 1) y
+   «13. Bola de enganche para remolque» (Dossier adicional enganche - bola 3) y «12. Plataforma elevadora» (Dossier adicional
+   Plataforma elevadora 1); las dos últimas las mandó Daniel el 29 dic: P.hojas={basc,plat,eng}. */
 const Reformas=(()=>{
   const SRC='../reformas-datos.js',PDFSRC='../pesaje-datos.js',K_DB=['cop-reformas','cop-reformas-grua']; // cada tipo se guarda aparte (Daniel, 4 nov)
   // ---------- las casillas: [clave, etiqueta, hoja, x, línea base (desde arriba, en puntos), dibujo, marca en el dibujo, ayuda] ----------
@@ -7490,9 +7493,22 @@ const Reformas=(()=>{
     grua:{X1:{l:[171,39,277,39],e:[[171,34,171,300],[277,34,277,80]]},X2:{l:[171,401,291,401],e:[[171,307,171,452],[291,314,291,405]]},
       X3:{l:[171,449,333,449],e:[[171,307,171,452],[333,291,333,453]]},X4:{l:[533,401,627,401],e:[[533,308,533,405],[627,327,627,404]]},
       X5:{l:[400,526,400,850],e:[[290,526,405,526],[289,850,404,850]]},X6:{l:[695,577,695,802],e:[[634,577,698,577],[634,802,699,802]]},
-      X7:{l:[252,628,289,628],e:[[252,618,252,650],[289,618,289,650]]}}};
+      X7:{l:[252,628,289,628],e:[[252,618,252,650],[289,618,289,650]]}},
+    // basculante (29 dic): montaje tipo A y tipo B
+    basA:{d1:{l:[391,385,536,385],e:[[391,281,391,389],[536,198,536,389]]},d2:{l:[215,98,536,98],e:[[215,93,215,222],[536,93,536,190]]},
+      d3:{l:[136,98,215,98],e:[[136,93,136,160],[215,93,215,222]]},h1:{l:[687,185,687,335],e:[[561,185,690,185],[650,335,690,335]]},
+      h2:{l:[109,234,109,334],e:[[105,234,215,234]]},h3:{l:[77,168,77,234],e:[[72,168,136,168],[72,234,215,234]]},
+      h4:{l:[687,4,687,159],e:[[641,4,690,4],[641,159,693,159]]},h5:{l:[758,4,758,335],e:[[711,4,765,4],[713,335,766,335]]}},
+    basB:{d1:{l:[403,385,548,385],e:[[403,294,403,388],[548,193,548,388]]},d2:{l:[101,77,548,77],e:[[101,72,101,232],[548,72,548,185]]},
+      d3:{l:[101,123,181,123],e:[[101,81,101,232],[181,118,181,166]]},h1:{l:[699,183,699,333],e:[[573,183,700,183],[650,333,700,333]]},
+      h2:{l:[45,232,45,331],e:[[39,232,230,232]]},h3:{l:[222,167,222,232],e:[[181,167,230,167],[113,232,230,232]]},
+      h4:{l:[699,3,699,157],e:[[640,3,700,3],[654,157,700,157]]},h5:{l:[769,3,769,333],e:[[752,3,778,3],[721,333,776,333]]}},
+    // enganche (29 dic): X1 y H1
+    engxh:{X1:{l:[386,95,401,95],e:[[401,88,401,159],[386,86,386,110]]},H1:{l:[446,165,446,252],e:[[408,165,453,165],[416,252,453,252]]}},
+    // plataforma elevadora (29 dic): X1 y Vt
+    platxv:{X1:{l:[486,92,511,92],e:[[486,42,486,97],[511,86,511,284]]},Vt:{l:[212,470,511,470],e:[[212,362,212,476],[511,294,511,476]]}}};
   const XL={vdel:'Vd',d12:'E12',d23:'E23'};// medidas sin letra en el dibujo
-  const TAM={camion:[870,450],deposito:[330,195],grua:[795,867]};
+  const TAM={camion:[870,450],deposito:[330,195],grua:[795,867],basA:[807,405],basB:[819,399],engxh:[504,270],platxv:[555,486]};
   const ID=[['marca','Marca',0,120,207],['matricula','Matrícula',0,278,207],['bastidor','N.º de bastidor',0,404,207]];
   const DIM=[
     ['vdel','Voladizo delantero',null,0,0,'camion',null,'No va en el PDF: sirve para comprobar la longitud total. Del frontal al centro del 1.er eje.'],
@@ -7525,6 +7541,33 @@ const Reformas=(()=>{
     ['gx6','Anchura máx. patas traseras, X6',3,196,351,'grua','X6','Patas traseras abiertas del todo, de punta a punta.'],
     ['gx7','Distancia entre tornillos, X7',3,196,375,'grua','X7','Entre las filas de tornillos de la base de la grúa, a lo largo del camión.']];
   const GTOR=[['gizq','Total lado izquierdo',3,196,448],['gdch','Total lado derecho',3,196,472]];
+  // 12. Carrocería basculante (29 dic). Hoja 'B'; el dibujo 'bas' es el del montaje elegido (tipo A o B)
+  const BDIM=[['bsd1','d1 · Eje trasero → punto de giro (1)','B',153,296.2,'bas','d1','Del centro del último eje al punto de giro de la caja (1), en horizontal.'],
+    ['bsd2','d2 · Pie del cilindro (2) → punto de giro (1)','B',153,312.6,'bas','d2','Del pie del cilindro en el chasis (2) al punto de giro (1), en horizontal.'],
+    ['bsd3','d3 · Cabeza (3) → pie del cilindro (2)','B',153,329.1,'bas','d3','De la cabeza del cilindro (3) a su pie (2), en horizontal.'],
+    ['bsh1','h1 · Suelo → punto de giro (1)','B',153,345.5,'bas','h1','Del suelo al centro del punto de giro de la caja (1).'],
+    ['bsh2','h2 · Suelo → pie del cilindro (2)','B',153,361.9,'bas','h2','Del suelo al centro del pie del cilindro (2).'],
+    ['bsh3','h3 · Pie (2) → cabeza del cilindro (3)','B',153,378.4,'bas','h3','En vertical, del pie del cilindro (2) a su cabeza (3), con la caja bajada.'],
+    ['bsh4','h4 · Alto de la caja','B',153,394.8,'bas','h4','De la parte de abajo de la caja a lo más alto de la caja.'],
+    ['bsh5','h5 · Suelo → lo más alto de la caja','B',153,411.3,'bas','h5','Del suelo a lo más alto de la caja.']];
+  const BSEL=[['bsmont','Montaje',[['A','Tipo A'],['B','Tipo B']],176,{A:125.5,B:146.9}],['bscil','N.º de cilindros de elevación',[['1','1'],['2','2']],176,{1:172.1,2:193.5}],
+    ['bsp3','Punto 3 (cabeza del cilindro en la caja)',[['rotula','Rótula'],['bulon','Bulón']],176,{rotula:214.8,bulon:236.2}]];
+  const BBUL=[1,2,3].map((n,i)=>[n,['Punto de giro de la caja','Pie del cilindro, en el chasis','Cabeza del cilindro, en la caja'][i],[477,493.5,509.9][i]]);
+  // 13. Bola de enganche para remolque (29 dic). Hoja 'E' (el PDF original: línea base 2,5 pt por encima de cada raya)
+  const EIDN=[['marca','Marca'],['modelo','Modelo / Tipo'],['d','Valor D'],['dc','Valor Dc'],['s','Valor S'],['hom','Homologación (e… 94/20 o 55R)']];
+  const EYR=[167.5,184.9,202.3,219.7,237.1,254.5];
+  const ETRA=EIDN.map(([k,l],i)=>['et'+k,l,'E',189,EYR[i]]),EENG=EIDN.map(([k,l],i)=>['ee'+k,l,'E',440.5,EYR[i]]);
+  const EUB=[['ex1','X1 · Lo más trasero → centro de la bola','E',189,296.6,'engxh','X1','Del punto más trasero del vehículo al centro de la bola, en horizontal. Si la bola queda por dentro, en negativo (p. ej. −110).'],
+    ['eh1','H1 · Suelo → centro de la bola','E',189,314,'engxh','H1','Del suelo al centro de la bola, con el vehículo vacío.']];
+  const ETOR=[['eaizq','a) Soporte – chasis · Lado izquierdo','E',125,558.1],['eadch','a) Soporte – chasis · Lado derecho','E',125,575.5],
+    ['ebizq','b) Soporte – travesaño · Lado izquierdo','E',125,612.4],['ebdch','b) Soporte – travesaño · Lado derecho','E',125,629.8],
+    ['ectot','c) Travesaño – enganche · Total tornillos','E',125,666.6]];
+  // 12. Plataforma elevadora (29 dic). Hoja 'L': casillas azules de x 169 a 282 (línea base 3 pt por encima de su raya)
+  const PLID=[['plmarca','Marca','L',172,132.7],['plmodelo','Modelo','L',172,152.3],['plcap','Capacidad','L',172,172],['plserie','N.º de serie','L',172,191.6],
+    ['plhomt','N.º homologación protección trasera (e… 70/221*)','L',172,211.2],['plhomc','N.º homologación CEM (e… 72/245*)','L',172,230.8]];
+  const PLDIM=[['plx1','X1 · Trasera de la caja → lo más trasero de la plataforma','L',172,274.8,'platxv','X1','Con la plataforma recogida: de la trasera de la caja a lo más trasero de la plataforma, en horizontal.'],
+    ['plvt','Vt · Último eje → lo más trasero de la plataforma','L',172,294.4,'platxv','Vt','Del centro del último eje a lo más trasero de la plataforma recogida, en horizontal.']];
+  const PLTOR=[['plizq','Total lado izquierdo','L',172,440.6],['pldch','Total lado derecho','L',172,464.9]];
   // ayuda «?» de cada medida (4 nov): la ficha de los COP (window.ayFicha) con el vídeo de cómo medir del COP general (pt) cuando lo hay
   const AYU={
     vdel:{pt:'4.1',q:'Distancia en horizontal desde el punto más adelantado del vehículo hasta el centro del primer eje.',con:'Metro y plomada',pasos:['Vehículo en suelo plano y con las ruedas rectas.','Plomada en el punto más adelantado (parachoques) y marca en el suelo.','Marca en el suelo el centro del primer eje.','Mide entre las dos marcas.'],ojo:'No va en el PDF: sirve para comprobar la longitud total y la caja.'},
@@ -7554,8 +7597,22 @@ const Reformas=(()=>{
     gx4:{q:'Del centro del último eje a las patas traseras.',con:'Metro y plomada',pasos:['Marca el centro del último eje.','Plomada en el centro de las patas traseras.','Mide entre las marcas.']},
     gx5:{q:'Anchura de las patas delanteras abiertas del todo.',con:'Metro',pasos:['Saca las patas delanteras del todo.','Mide de punta a punta.']},
     gx6:{q:'Anchura de las patas traseras abiertas del todo.',con:'Metro',pasos:['Saca las patas traseras del todo.','Mide de punta a punta.']},
-    gx7:{q:'Distancia entre las filas de tornillos de la base de la grúa, a lo largo del camión.',con:'Metro',pasos:['Mide de centro a centro de los tornillos de delante y los de detrás de la base.']}};
-  const NUM=new Set([...DIM,...DEPO,...TARA,...GDIM].map(f=>f[0]));
+    gx7:{q:'Distancia entre las filas de tornillos de la base de la grúa, a lo largo del camión.',con:'Metro',pasos:['Mide de centro a centro de los tornillos de delante y los de detrás de la base.']},
+    bsd1:{q:'Distancia en horizontal desde el centro del último eje hasta el punto de giro de la caja (1).',con:'Metro y plomada',pasos:['Marca en el suelo el centro del último eje.','Plomada en el centro del bulón de giro de la caja (bisagra de atrás).','Mide entre las dos marcas.'],ojo:'Es el «punto de volteo».'},
+    bsd2:{q:'Distancia en horizontal desde el pie del cilindro (2) hasta el punto de giro (1).',con:'Metro y plomada',pasos:['Plomada en el centro del bulón del pie del cilindro y marca en el suelo.','Plomada en el centro del bulón de giro de la caja.','Mide entre las dos marcas.']},
+    bsd3:{q:'Distancia en horizontal entre la cabeza del cilindro (3) y su pie (2).',con:'Metro y plomada',pasos:['Con la caja bajada, plomada en el centro de la cabeza del cilindro.','Plomada en el centro del pie del cilindro.','Mide entre las dos marcas.']},
+    bsh1:{q:'Altura del punto de giro de la caja (1) sobre el suelo.',con:'Metro',pasos:['Vehículo vacío y en suelo plano.','Mide en vertical del suelo al centro del bulón de giro.']},
+    bsh2:{q:'Altura del pie del cilindro (2) sobre el suelo.',con:'Metro',pasos:['Mide en vertical del suelo al centro del bulón del pie del cilindro.']},
+    bsh3:{q:'Distancia en vertical entre el pie del cilindro (2) y su cabeza (3), con la caja bajada.',con:'Metro',pasos:['Mide del suelo a la cabeza del cilindro y réstale h2.']},
+    bsh4:{q:'Alto de la caja, de su parte de abajo a lo más alto.',con:'Metro',pasos:['Mide de la parte de abajo de la caja (donde apoya) a lo más alto de la caja.']},
+    bsh5:{q:'Altura de lo más alto de la caja sobre el suelo.',con:'Metro y regla',pasos:['Apoya una regla horizontal en lo más alto de la caja.','Mide del suelo a la regla.'],ojo:'Si lo más alto del vehículo es la caja, coincide con la altura total H.'},
+    ex1:{q:'Distancia en horizontal desde el punto más trasero del vehículo hasta el centro de la bola.',con:'Metro y plomada',pasos:['Plomada en el centro de la bola y marca en el suelo.','Plomada en el punto más trasero del vehículo (caja, paragolpes…).','Mide entre las dos marcas.'],ojo:'Si la bola queda por dentro de lo más trasero, va en negativo (−110).'},
+    eh1:{q:'Altura del centro de la bola sobre el suelo.',con:'Metro',pasos:['Vehículo vacío y en suelo plano.','Mide en vertical del suelo al centro de la bola.']},
+    plx1:{q:'Distancia en horizontal desde la trasera de la caja hasta lo más trasero de la plataforma elevadora, recogida.',con:'Metro y plomada',pasos:['Plataforma recogida (cerrada contra la caja).','Plomada en la trasera de la caja y marca en el suelo.','Plomada en lo más trasero de la plataforma y otra marca.','Mide entre las dos marcas.']},
+    plvt:{pt:'4.4',q:'Distancia en horizontal desde el centro del último eje hasta lo más trasero de la plataforma elevadora, recogida.',con:'Metro y plomada',pasos:['Marca en el suelo el centro del último eje.','Plomada en lo más trasero de la plataforma recogida.','Mide entre las dos marcas.'],ojo:'Si la plataforma es lo más trasero del vehículo, es el mismo voladizo trasero del apartado 4.'}};
+  const NUM=new Set([...DIM,...DEPO,...TARA,...GDIM,...BDIM,...EUB,...PLDIM].map(f=>f[0]).concat(['bun1','bud1','bun2','bud2','bun3','bud3']));
+  const hojas=p=>p.hojas||{};
+  const dibDe=f=>f[5]==='bas'?(P&&P.v.bsmont==='B'?'basB':'basA'):f[5];
   const CAM='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.6"/></svg>';
   const GAL='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>';
   const ICO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 17h13V8H2z"/><path d="M15 11h4l3 3v3h-7"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M5 8V4l6-1"/></svg>';
@@ -7569,7 +7626,7 @@ const Reformas=(()=>{
   async function poner(p){const d=await db(p.grua);await req(d.transaction('r','readwrite').objectStore('r').put(p))}
   async function quitar(p){const d=await db(p.grua);await req(d.transaction('r','readwrite').objectStore('r').delete(p.id))}
   const nuevo=grua=>({id:'ref-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),creado:Date.now(),cambiado:Date.now(),grua:!!grua,
-    v:{},susp:[{},{},{}],neu:[{},{},{}],perf:{chasis:{},sobre:{},basc:{}},pdf:false});
+    v:{},susp:[{},{},{}],neu:[{},{},{}],perf:{chasis:{},sobre:{},basc:{}},hojas:{},pdf:false});
   let P=null,GT=0;
   function guardarYa(){clearTimeout(GT);if(!P)return;P.cambiado=Date.now();poner(P).catch(e=>showMsg('No se ha podido guardar la reforma en el móvil: '+(e&&e.message||e),true))}
   const guardar=()=>{clearTimeout(GT);GT=setTimeout(guardarYa,600)};
@@ -7646,10 +7703,18 @@ button.tile.ref{grid-column:1/-1;flex-direction:row;align-items:center;min-heigh
 #reformas .gen{width:100%;justify-content:center;padding:15px;border-radius:14px;font-size:17px;font-weight:700}
 #reformas .atras{background:none;border:0;padding:0;color:var(--accent);font-size:14px;font-weight:600;justify-self:start;box-shadow:none}
 #reformas .tipo{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;font-weight:600}
-#reformas .tipo .seg{flex:none;width:230px}`;
+#reformas .tipo .seg{flex:none;width:230px}
+#reformas .dib.ex .lienzo{max-width:300px}#reformas .dib.px .lienzo{max-width:280px}#reformas .dib.mt .lienzo{max-width:320px}
+#reformas .hojas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#reformas .hojas button{justify-content:center;padding:12px 4px;border-radius:12px;font-size:13px;line-height:1.2;font-weight:700;display:grid;gap:2px;text-align:center}
+#reformas .hojas button small{font-size:11px;font-weight:600;opacity:.8}#reformas .hojas button.on{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+#reformas .leyenda{display:grid;gap:4px;font-size:13px;color:var(--ink);margin:0;padding:0;list-style:none}#reformas .leyenda b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.5px solid currentColor;font-size:12px;margin-right:6px}
+#reformas .bul{display:grid;grid-template-columns:1fr 64px 76px;gap:6px 8px;align-items:center;font-size:13px}#reformas .bul .hd{font-size:11px;color:var(--muted);font-weight:700;text-align:center}
+#reformas .bul input{font-size:15px;padding:8px 6px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);width:100%;box-sizing:border-box;min-width:0;text-align:center}
+#reformas .bul span b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.5px solid currentColor;font-size:12px;margin-right:6px}
+#reformas .sub{margin:4px 0 0;font-size:13px;font-weight:700;color:var(--ink)}`;
   document.head.appendChild(st);
   const tiles=document.querySelector('#homeMain .tiles');
-  tiles.insertAdjacentHTML('beforeend',`<button type="button" class="tile ref" id="tRef"><span class="ic">${ICO}</span><span><b>Reformas</b><span class="d">Datos para proyecto de reforma, con o sin grúa: sale el PDF relleno</span></span></button>`);
+  tiles.insertAdjacentHTML('beforeend',`<button type="button" class="tile ref" id="tRef"><span class="ic">${ICO}</span><span><b>Reformas</b><span class="d">Datos para proyecto de reforma, con grúa, basculante, plataforma o enganche: sale el PDF relleno</span></span></button>`);
   document.getElementById('home').insertAdjacentHTML('beforeend','<div id="reformas"></div>');
   const box=document.getElementById('reformas');
   document.getElementById('tRef').onclick=()=>abrirMenu();
@@ -7664,7 +7729,7 @@ button.tile.ref{grid-column:1/-1;flex-direction:row;align-items:center;min-heigh
     const [a,b]=await Promise.all([todos(false),todos(true)]);
     const n=x=>x.length?(x.length===1?'1 guardada':x.length+' guardadas'):'Ninguna guardada';
     box.innerHTML=`<div class="rnew"><button type="button" class="primary" data-rtipo="0">Reforma<small>${n(a)}</small></button><button type="button" class="primary" data-rtipo="1">Reforma con grúa<small>${n(b)}</small></button></div>
-<p class="nota">Cada una se guarda por su lado. «Reforma con grúa» añade la hoja 12 de la grúa al PDF.</p>`;
+<p class="nota">Cada una se guarda por su lado. «Reforma con grúa» añade la hoja 12 de la grúa al PDF. Dentro de cualquiera puedes añadir también las hojas del basculante, de la plataforma elevadora y del enganche de bola.</p>`;
     for(const x of box.querySelectorAll('[data-rtipo]'))x.onclick=()=>abrirLista(x.dataset.rtipo==='1');
     window.scrollTo(0,0);cargar().catch(()=>{});
   }
@@ -7673,7 +7738,7 @@ button.tile.ref{grid-column:1/-1;flex-direction:row;align-items:center;min-heigh
     const L=await todos(g);
     box.innerHTML=`<button type="button" class="atras" data-rmenu>‹ Reformas</button>
 <button type="button" class="primary gen" data-rnuevo>${g?'Nueva reforma con grúa':'Nueva reforma'}</button>
-<h2 class="hh">${g?'Tus reformas con grúa':'Tus reformas'}</h2>${L.length?L.map(p=>`<div class="pit" data-rid="${esc(p.id)}"><b>${esc(titulo(p))}</b><span class="m">${esc([fecha(p.cambiado),p.pdf?'PDF creado':''].filter(Boolean).join(' · '))}</span>
+<h2 class="hh">${g?'Tus reformas con grúa':'Tus reformas'}</h2>${L.length?L.map(p=>`<div class="pit" data-rid="${esc(p.id)}"><b>${esc(titulo(p))}</b><span class="m">${esc([fecha(p.cambiado),hojas(p).basc&&'basculante',hojas(p).plat&&'plataforma',hojas(p).eng&&'enganche',p.pdf?'PDF creado':''].filter(Boolean).join(' · '))}</span>
 <div class="acts"><button type="button" data-rabrir>Abrir</button><button type="button" data-rpdf>PDF</button><button type="button" class="del" data-rborrar aria-label="Borrar">Borrar</button></div></div>`).join('')
       :`<p class="vacio">Aún no hay ${g?'reformas con grúa':'reformas'}. Se guardan solas en este móvil y no se borran: las quitas tú aquí.</p>`}`;
     box.querySelector('[data-rmenu]').onclick=()=>abrirMenu();
@@ -7694,15 +7759,16 @@ button.tile.ref{grid-column:1/-1;flex-direction:row;align-items:center;min-heigh
     const ln=(c,a)=>`<line x1="${c[0]}" y1="${c[1]}" x2="${c[2]}" y2="${c[3]}" stroke="#e01b24" vector-effect="non-scaling-stroke" ${a}/>`,r=(w/105).toFixed(1);
     const svg=m?`<svg viewBox="0 0 ${w} ${hh}" preserveAspectRatio="none" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible" aria-hidden="true">${m.e.map(c=>ln(c,'stroke-width="1.8" stroke-dasharray="5 3"')).join('')}${ln(m.l,'stroke-width="11" stroke-opacity=".2" stroke-linecap="round"')}${ln(m.l,'stroke-width="3.5" stroke-linecap="round"')}<circle cx="${m.l[0]}" cy="${m.l[1]}" r="${r}" fill="#e01b24"/><circle cx="${m.l[2]}" cy="${m.l[3]}" r="${r}" fill="#e01b24"/></svg>`:'';
     return `<div class="lienzo" style="position:relative"><img alt="" src="${imgSrc(dib)}" style="width:100%;height:auto;display:block">${svg}</div>`};
-  const campo=([k,l,,,,dib,mk,ay],cls)=>`<div class="f${NUM.has(k)?' cota':''}${cls?' '+cls:''}" data-rf="${k}"><div class="lr"><label for="rk-${k}">${esc(l)}</label>${AYU[k]?`<button type="button" class="ay-q" data-ray="${k}" aria-label="Cómo se mide">?</button>`:''}</div>
+  const campo=(F,cls)=>{const [k,l,,,,,mk,ay]=F,dib=dibDe(F);return `<div class="f${NUM.has(k)?' cota':''}${cls?' '+cls:''}" data-rf="${k}"><div class="lr"><label for="rk-${k}">${esc(l)}</label>${AYU[k]?`<button type="button" class="ay-q" data-ray="${k}" aria-label="Cómo se mide">?</button>`:''}</div>
 <div class="iw"><input id="rk-${k}" data-rk="${k}" value="${esc(val(k))}"${NUM.has(k)?' inputmode="decimal"':''}${k==='bastidor'||k==='matricula'||k==='marca'||k==='gserie'?' autocapitalize="characters" spellcheck="false"':''}><button type="button" class="rcam" data-rcam="${k}" aria-label="Leer el dato de una foto">${CAM}</button></div><span class="cal" data-rcal="${k}"></span>
-${dib||ay?`<div class="dib${dib==='deposito'?' dep':''}${dib==='grua'?' gr':''}" data-rdib="${k}">${dibHtml(dib,mk||XL[k])}${ay?`<p>${mk?`<b>${esc(mk)}:</b> `:''}${esc(ay)}</p>`:''}</div>`:''}</div>`;
+${dib||ay?`<div class="dib${dib==='deposito'?' dep':''}${dib==='grua'?' gr':''}${dib==='engxh'?' ex':''}${dib==='platxv'?' px':''}" data-rdib="${k}">${dibHtml(dib,mk||XL[k])}${ay?`<p>${mk?`<b>${esc(mk)}:</b> `:''}${esc(ay)}</p>`:''}</div>`:''}</div>`};
   const lleno=fs=>fs.filter(f=>norm(val(f[0]))).length;
   const det=(id,t,html,abierto,n)=>`<details class="card" data-rsec="${id}"${abierto?' open':''}><summary>${t}${n?`<span class="n">${n}</span>`:''}</summary>${html}</details>`;
   function pintar(){
     vista('ref');cab(tipoTxt(P),titulo(P));
     const sec=P.sec||{};const ab=(id,d)=>sec[id]==null?d:sec[id];
     const nTara=lleno(TARA),nNeu=P.neu.filter(n=>Object.values(n).some(norm)).length,nSus=P.susp.filter(s=>s.t).length;
+    const H=hojas(P);
     const perf=([id,t,meds],i)=>{const q=P.perf[id];return `<div class="tipos" data-rpt="${id}">${[1,2,3,4,5,6,7].map(n=>`<button type="button" data-n="${n}" class="${q.tipo===n?'on':''}" aria-label="Perfil tipo ${n}"><img alt="" src="${imgSrc('perfil'+n)}"></button>`).join('')}</div>
 <div class="meds">${meds.map(m=>`<label class="f">${m}<input data-rpm="${id}.${m}" value="${esc(q[m]||'')}" inputmode="decimal"></label>`).join('')}</div>`};
     box.innerHTML=`<button type="button" class="atras" data-ratras>‹ ${P.grua?'Tus reformas con grúa':'Tus reformas'}</button>
@@ -7724,6 +7790,25 @@ ${det('gid','a) Identificación',GID.map(f=>campo(f)).join('')+'<p class="nota">
 <h3>b) Dimensiones</h3>${GDIM.map(f=>campo(f)).join('')}
 <h3>c) Tornillos de fijación</h3><p class="nota">Por ejemplo «8 espárragos roscados M-16, calidad 8.8».</p>${GTOR.map(f=>campo(f)).join('')}
 <p class="nota">d) El esquema a mano de los perfiles no va en la app.</p></div>`:''}
+<div class="card"><h3>Más hojas para el PDF</h3><div class="hojas"><button type="button" data-rhoja="basc" class="${H.basc?'on':''}">Carrocería basculante<small>${H.basc?'✓ Añadida · hoja 12':'Añadir hoja 12'}</small></button><button type="button" data-rhoja="plat" class="${H.plat?'on':''}">Plataforma elevadora<small>${H.plat?'✓ Añadida · hoja 12':'Añadir hoja 12'}</small></button><button type="button" data-rhoja="eng" class="${H.eng?'on':''}">Enganche de bola<small>${H.eng?'✓ Añadida · hoja 13':'Añadir hoja 13'}</small></button></div>
+<p class="nota">Toca para añadir la hoja y rellenarla; vuelve a tocar para quitarla del PDF (lo que hayas puesto no se borra).</p></div>
+${H.basc?`<div class="card grua" data-rhj="basc"><h3>12. Carrocería basculante</h3>
+${BSEL.map(([k,l,op])=>`<div class="f"><div class="lr"><span>${esc(l)}</span></div><div class="seg" data-rsel="${k}">${op.map(([v,t])=>`<button type="button" data-v="${v}" class="${val(k)===v?'on':''}">${esc(t)}</button>`).join('')}</div></div>`).join('')}
+<p class="nota"><b>Rótula:</b> la cabeza del cilindro acaba en una bola metida en una cazoleta con tapa atornillada, sin eje que la atraviese. <b>Bulón:</b> un eje recto atraviesa el ojo del cilindro y dos orejetas de la caja; se ven sus dos puntas.</p>
+<ul class="leyenda"><li><b>1</b>Punto de giro de la carrocería</li><li><b>2</b>Punto de apoyo, cilindro hidráulico en el chasis</li><li><b>3</b>Punto de empuje, cilindro hidráulico a carrocería</li></ul>
+<h3>Dimensiones${val('bsmont')?' · montaje tipo '+esc(val('bsmont')):''}</h3>${val('bsmont')?'':'<p class="nota">Elige arriba el montaje: los dibujos son los del tipo A hasta que lo elijas.</p>'}${BDIM.map(f=>campo(f)).join('')}
+<h3>Diámetro y número de bulones</h3><div class="bul"><span></span><span class="hd">Nº</span><span class="hd">d (mm)</span>${BBUL.map(([n,t])=>`<span><b>${n}</b>${esc(t)}</span><input data-rk="bun${n}" value="${esc(val('bun'+n))}" inputmode="decimal" aria-label="Número de bulones punto ${n}"><input data-rk="bud${n}" value="${esc(val('bud'+n))}" inputmode="decimal" aria-label="Diámetro del bulón punto ${n} en mm">`).join('')}</div>
+<div class="dib"><div class="lienzo" style="max-width:170px"><img alt="" src="${imgSrc('bulon')}" style="width:100%;height:auto;display:block"></div><p><b>d:</b> el grueso del bulón (su diámetro), en mm. Si la cabeza del cilindro es de rótula, deja el punto 3 vacío.</p></div></div>`:''}
+${H.plat?`<div class="card grua" data-rhj="plat"><h3>12. Plataforma elevadora</h3>
+${det('plid','a) Identificación',`<p class="nota">Solo si NO aportas el certificado del fabricante de la plataforma. Los datos van en su placa: con la cámara de una casilla se leen todos. Las homologaciones, enteras (p. ej. «e9*70/221*2006/20*0123»): se escriben en lugar del modelo «e _ 70/221*_ _ _ _ _» de la hoja.</p>${PLID.map(f=>campo(f)).join('')}`,ab('plid',lleno(PLID)>0),lleno(PLID)?lleno(PLID)+' de 6':'')}
+<h3>b) Dimensiones</h3>${PLDIM.map(f=>campo(f)).join('')}
+<h3>c) Descripción del montaje</h3><label class="f">Cómo va montada<textarea data-rk="pldesc" rows="3">${esc(val('pldesc'))}</textarea></label><p class="nota">Las fotos de los detalles del montaje se envían aparte: no van en el PDF.</p>
+<h3>d) Tornillos de fijación</h3><p class="nota">Por ejemplo «10 tornillos M-10, calidad 8.8». Por la llave: 17 mm = M-10, 19 = M-12, 21 = M-14, 24 = M-16. La calidad (6.6, 8.8, 10.9) va en relieve en la cabeza.</p>${PLTOR.map(f=>campo(f)).join('')}</div>`:''}
+${H.eng?`<div class="card grua" data-rhj="eng"><h3>13. Bola de enganche para remolque</h3>
+${det('eid','13.1 Identificación del travesaño y del enganche',`<p class="nota">Solo si NO aportas el certificado del gancho o travesaño. La pegatina lleva la marca, la clase (A50-X es la bola), D, S y la homologación (p. ej. «E2 55R-01 12263»): con la cámara de una casilla se leen todas las de su columna.</p><p class="sub">Travesaño para enganche</p>${ETRA.map(f=>campo(f)).join('')}<p class="sub">Enganche (bola)</p>${EENG.map(f=>campo(f)).join('')}`,ab('eid',lleno([...ETRA,...EENG])>0),lleno([...ETRA,...EENG])?lleno([...ETRA,...EENG])+' datos':'')}
+<h3>13.2 Ubicación</h3>${EUB.map(f=>campo(f)).join('')}
+<h3>13.3 Montaje</h3><img class="foto2" alt="Uniones del montaje: a, b y c" src="${imgSrc('engmont')}"><p class="nota">Las fotos de los detalles del montaje (a, b y c) se envían aparte: no van en el PDF.</p>
+<h3>13.4 Tornillos del montaje</h3><p class="nota">Por ejemplo «8 tornillos M-12, calidad 8.8». Por la llave: 17 mm = M-10, 19 = M-12, 21 = M-14, 24 = M-16. La calidad (6.6, 8.8, 10.9) va en relieve en la cabeza.</p>${ETOR.map(f=>campo(f)).join('')}</div>`:''}
 <button type="button" class="primary gen" data-rcrear>Crear PDF</button>`;
     box.querySelector('[data-ratras]').onclick=()=>abrirLista(P.grua);
     for(const d of box.querySelectorAll('details[data-rsec]'))d.ontoggle=()=>{P.sec=P.sec||{};P.sec[d.dataset.rsec]=d.open;guardar()};
@@ -7740,19 +7825,24 @@ ${det('gid','a) Identificación',GID.map(f=>campo(f)).join('')+'<p class="nota">
       for(const x of t.querySelectorAll('button'))x.classList.toggle('on',+x.dataset.n===q.tipo);guardar()};
     for(const i of box.querySelectorAll('[data-rpm]'))i.oninput=()=>{const [id,m]=i.dataset.rpm.split('.');P.perf[id][m]=i.value;guardar()};
     box.querySelector('[data-rcrear]').onclick=()=>crear();
+    const repintar=sel=>{const y=window.scrollY;pintar();window.scrollTo(0,y);const e=sel&&box.querySelector(sel);if(e)e.scrollIntoView({block:'start'})};
+    for(const b of box.querySelectorAll('[data-rhoja]'))b.onclick=()=>{const h=P.hojas=P.hojas||{},k=b.dataset.rhoja;h[k]=!h[k];guardar();repintar(h[k]?`[data-rhj="${k}"]`:null)};
+    for(const s of box.querySelectorAll('[data-rsel]'))for(const b of s.querySelectorAll('button'))b.onclick=()=>{const k=s.dataset.rsel;P.v[k]=P.v[k]===b.dataset.v?'':b.dataset.v;guardar();
+      if(k==='bsmont')return repintar();for(const x of s.querySelectorAll('button'))x.classList.toggle('on',x.dataset.v===P.v[k])};
     for(const k of NUM)calc(k);comprobar();
     if(!DATA)cargar().then(()=>{if(P)pintar()}).catch(e=>showMsg(e.message,true));
   }
-  const TODO=[...ID,...DIM,...DEPO,...TARA,...TOR,...GID,...GDIM,...GTOR];
+  const TODO=[...ID,...DIM,...DEPO,...TARA,...TOR,...GID,...GDIM,...GTOR,...BDIM,...ETRA,...EENG,...EUB,...ETOR,...PLID,...PLDIM,...PLTOR];
   const fdef=k=>TODO.find(x=>x[0]===k);
   function ayuda(k){
     const d=AYU[k],f=fdef(k);if(!d||!window.ayFicha)return;
     const pt=d.pt;const vid=pt?{vid:'Cómo se hace · 10 s (vídeo del COP '+pt+')',src:'../ayuda/ayuda-'+pt+'.mp4',poster:'../ayuda/poster-'+pt+'.jpg'}:{};
-    const dib=dibHtml(f[5],f[6]||XL[k]);
-    ayFicha({q:esc(d.q),con:esc(d.con),pasos:d.pasos.map(esc),ojo:d.ojo?esc(d.ojo):'',...vid,dib:dib?`<div style="padding:8px">${dib.replace('class="lienzo" style="position:relative','class="lienzo" style="position:relative;max-width:'+(f[5]==='grua'?260:f[5]==='deposito'?220:340)+'px;margin:0 auto')}</div>`:''},esc(f[1].replace('(*) ','')),null);
+    const dn=dibDe(f),dib=dibHtml(dn,f[6]||XL[k]);
+    ayFicha({q:esc(d.q),con:esc(d.con),pasos:d.pasos.map(esc),ojo:d.ojo?esc(d.ojo):'',...vid,dib:dib?`<div style="padding:8px">${dib.replace('class="lienzo" style="position:relative','class="lienzo" style="position:relative;max-width:'+(dn==='grua'?260:dn==='deposito'?220:dn==='engxh'?300:dn==='platxv'?280:340)+'px;margin:0 auto')}</div>`:''},esc(f[1].replace('(*) ','')),null);
   }
   // ---------- cámara en cada casilla (como en los COP): foto → Google (con su clave) o el lector del móvil → valor propuesto → «Poner» ----------
   const GRUPO={gmarca:['gmarca','gmodelo','gcap','gserie'],gmodelo:['gmarca','gmodelo','gcap','gserie'],gcap:['gmarca','gmodelo','gcap','gserie'],gserie:['gmarca','gmodelo','gcap','gserie']};
+  for(const g of [ETRA,EENG,PLID]){const ks=g.map(f=>f[0]);ks.forEach(k=>GRUPO[k]=ks)} // pegatina del travesaño o del enganche: todas las de su columna
   const nom=k=>fdef(k)[1].replace('(*) ','');
   const clave=()=>{try{return localStorage.getItem('ia-fotos')==='google'&&typeof FotoPunto!=='undefined'&&FotoPunto.iaClave()}catch(e){return ''}};// 4 nov: como la cámara de los COP, lee en el móvil salvo ia-fotos=google
   function cerrarFoto(k){const w=box.querySelector(`[data-rf="${k}"] .fotop`);if(w){const im=w.querySelector('img');if(im&&im.src.startsWith('blob:'))URL.revokeObjectURL(im.src);w.remove()}}
@@ -7761,17 +7851,24 @@ ${det('gid','a) Identificación',GID.map(f=>campo(f)).join('')+'<p class="nota">
     f.querySelector('.iw').insertAdjacentHTML('afterend',`<div class="fotop elige"><div class="fh"><div><b>Foto para ${esc(nom(k))}</b>${clave()?'Se lee con Google.':'Se lee en el móvil.'}</div></div><div class="fb"><button type="button" class="cam" data-fc>${CAM} Hacer foto</button><button type="button" data-fg>${GAL} Galería</button><button type="button" class="xx" data-fx aria-label="Cerrar">✕</button></div></div>`);
     const p=f.querySelector('.fotop');p.querySelector('[data-fc]').onclick=()=>foto(k,false);p.querySelector('[data-fg]').onclick=()=>foto(k,true);p.querySelector('[data-fx]').onclick=()=>cerrarFoto(k);
   }
-  const tipoDe=k=>k==='bastidor'?'vin':k==='matricula'?'matricula':NUM.has(k)?'numero':/^(pizq|pdch|cizq|cdch|gizq|gdch)$/.test(k)?'tornillos':'texto';
+  const tipoDe=k=>k==='bastidor'?'vin':k==='matricula'?'matricula':NUM.has(k)?'numero':/^(pizq|pdch|cizq|cdch|gizq|gdch|eaizq|eadch|ebizq|ebdch|ectot|plizq|pldch)$/.test(k)?'tornillos':
+    /^e[te](d|dc|s|hom)$/.test(k)?'pg'+k.slice(2):k==='plhomt'?'h70221':k==='plhomc'?'h72245':'texto';
   function proponer(k,lin){
     const t=lin.map(l=>l.t),todo=t.join(' '),ti=tipoDe(k);let m;
     if(ti==='vin'){m=todo.replace(/[\s.\-]/g,'').toUpperCase().match(/[A-HJ-NPR-Z0-9]{17}/);return m?m[0]:''}
     if(ti==='matricula'){m=todo.toUpperCase().match(/\b(\d{4})\s?-?([BCDFGHJKLMNPRSTVWXYZ]{3})\b/);return m?m[1]+' '+m[2]:''}
+    if(ti==='pgd'){m=todo.match(/\bD\s*[:=]\s*(\d+(?:[.,]\d+)?)/);return m?m[1].replace('.',',')+' kN':''}
+    if(ti==='pgdc'){m=todo.match(/\bDc\s*[:=]\s*(\d+(?:[.,]\d+)?)/i);return m?m[1].replace('.',',')+' kN':''}
+    if(ti==='pgs'){m=todo.match(/\bS\s*[:=]\s*(\d+)/);return m?m[1]+' kg':''}
+    if(ti==='pghom'){const e=todo.match(/\b[Ee]\s?(\d{1,2})\b/),r=todo.replace(/\s/g,'').match(/55R-?(\d{2})(\d{4,6})/),c=todo.match(/[Ee]\s?(\d{1,2})\s?\*\s?94\/20\s?\*\s?(\d+)/);
+      if(c)return 'e'+c[1]+'*94/20*'+c[2];if(r)return (e?'E'+e[1]+' ':'')+'55R-'+r[1]+' '+r[2];return ''}
+    if(ti==='h70221'||ti==='h72245'){const d=ti==='h70221'?'70\\/221':'72\\/245',m=todo.replace(/\s/g,'').match(new RegExp('[Ee](\\d{1,2})\\*'+d+'\\*[\\d*\\/]+'));return m?m[0].replace(/^E/,'e'):''}
     if(ti==='numero'){const ns=(todo.match(/\d[\d.,]*/g)||[]).map(x=>x.replace(/[.,](?=\d{3}\b)/g,'').replace(',','.')).filter(x=>/^\d{1,5}(\.\d)?$/.test(x));
       ns.sort((a,b)=>b.replace('.','').length-a.replace('.','').length);return ns[0]||''}
     return t[0]||'';
   }
-  const PROMPT=ks=>`Lee esta foto de un vehículo (proyecto de reforma${P&&P.grua?' con grúa tras cabina':''}). Necesito el valor de estas casillas:
-${ks.map((k,i)=>`${i+1}. ${nom(k)}${tipoDe(k)==='numero'?' (número en mm, de un metro o cinta métrica, o escrito; solo la cifra)':tipoDe(k)==='vin'?' (número de bastidor de 17 caracteres)':tipoDe(k)==='matricula'?' (matrícula española: 4 cifras y 3 letras)':tipoDe(k)==='tornillos'?' (cuántos tornillos, métrica M-xx y calidad, p. ej. «8 tornillos M-16, calidad 8.8»)':''}`).join('\n')}
+  const PROMPT=ks=>`Lee esta foto de un vehículo (proyecto de reforma${P&&P.grua?' con grúa tras cabina':''}${ks.some(k=>/^pl/.test(k))?'; es la placa del fabricante de una plataforma elevadora (trampilla) trasera: capacidad en kg y homologaciones e..*70/221* y e..*72/245*':''}${ks.some(k=>/^e[te]/.test(k))?'; es la pegatina de homologación de un '+(ks[0].startsWith('et')?'travesaño para enganche de remolque':'enganche de bola para remolque')+' (Reglamento 55 o directiva 94/20): D y Dc en kN, S en kg':''}). Necesito el valor de estas casillas:
+${ks.map((k,i)=>`${i+1}. ${nom(k)}${tipoDe(k)==='numero'?' (número en mm, de un metro o cinta métrica, o escrito; solo la cifra)':tipoDe(k)==='vin'?' (número de bastidor de 17 caracteres)':tipoDe(k)==='matricula'?' (matrícula española: 4 cifras y 3 letras)':/^h7/.test(tipoDe(k))?' (contraseña de homologación entera, con los asteriscos)':tipoDe(k)==='tornillos'?' (cuántos tornillos, métrica M-xx y calidad, p. ej. «8 tornillos M-16, calidad 8.8»)':''}`).join('\n')}
 Si un valor no se ve, déjalo vacío. Devuelve solo JSON: {"valores":["uno por casilla, en el mismo orden"],"textos":["otros textos de la foto, cortos"],"dudas":""}`;
   async function leerLocal(blob,aviso){
     const c0=await fotoCanvas(blob),k=Math.min(1,2048/Math.max(c0.width,c0.height));let c=c0;
@@ -7837,13 +7934,15 @@ Si un valor no se ve, déjalo vacío. Devuelve solo JSON: {"valores":["uno por c
     const {PDFDocument,StandardFonts,rgb}=PDFLib,b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
     const pdf=await PDFDocument.load(b64(D.n5));
     if(p.grua){const g=await PDFDocument.load(b64(D.grua));const [pg]=await pdf.copyPages(g,[0]);pdf.addPage(pg)}
+    const H=hojas(p),hj={};// 29 dic: hojas del basculante (B), la plataforma (L) y el enganche (E), al final y en este orden
+    for(const [k,c] of [['basc','B'],['plat','L'],['eng','E']])if(H[k]){const g=await PDFDocument.load(b64(D[k]));const [pg]=await pdf.copyPages(g,[0]);hj[c]=pdf.getPageCount();pdf.addPage(pg)}
     pdf.setTitle('Datos para proyecto '+[p.v.marca,p.v.matricula].filter(Boolean).join(' '));pdf.setAuthor('');pdf.setCreator('App COP');pdf.setProducer('App COP');
     const R=await pdf.embedFont(StandardFonts.Helvetica),B=await pdf.embedFont(StandardFonts.HelveticaBold),col=rgb(0,0,0),pgs=pdf.getPages();
     const limpio=t=>norm(t).replace(/[−–—]/g,'-').replace(/[^\x20-\x7E\xA0-\xFF€]/g,'');
     const txt=(pi,x,y,t,o)=>{t=limpio(t);if(!t||!pgs[pi])return;o=o||{};let s=o.s||9;const f=o.f||R;
       if(o.max)while(s>6&&f.widthOfTextAtSize(t,s)>o.max)s-=0.5;
       const w=f.widthOfTextAtSize(t,s);pgs[pi].drawText(t,{x:o.c?x-w/2:x,y:pgs[pi].getHeight()-y,size:s,font:f,color:col})};
-    const LARGO=new Set(['pizq','pdch','cizq','cdch','gizq','gdch']);
+    const LARGO=new Set(['pizq','pdch','cizq','cdch','gizq','gdch']),ELARGO=new Set(['eaizq','eadch','ebizq','ebdch','ectot']);
     const ancho=(k,x,pi)=>LARGO.has(k)?525-x:k==='matricula'?64:k==='bastidor'?160:k==='marca'?96:pi===3?106:x>400?72:62;
     const uno=([k,,pi,x,y])=>{if(pi!=null)txt(pi,x,y,p.v[k],{max:ancho(k,x,pi)})};
     [...ID,...DIM,...DEPO,...TARA,...TOR].forEach(uno);
@@ -7860,22 +7959,40 @@ Si un valor no se ve, déjalo vacío. Devuelve solo JSON: {"valores":["uno por c
     PERF.forEach(([id,,meds],r)=>{const q=p.perf[id]||{};if(q.tipo)txt(1,PX[r][q.tipo-1]+0.8,PTOP[r]+6.6,'X',{f:B});
       meds.forEach((m,j)=>txt(1,64,PMED[r][j],q[m],{max:52}))});
     if(p.grua)[...GID,...GDIM,...GTOR].forEach(uno);
+    if(hj.B!=null){const pi=hj.B;
+      BSEL.forEach(([k,,,x,ys])=>{if(ys[p.v[k]]!=null)txt(pi,x,ys[p.v[k]],'X',{f:B})});
+      BDIM.forEach(([k,,,x,y])=>txt(pi,x,y,p.v[k],{max:58}));
+      BBUL.forEach(([n,,y])=>{txt(pi,165.3,y,p.v['bun'+n],{c:1,max:28});txt(pi,228.4,y,p.v['bud'+n],{c:1,max:28})})}
+    if(hj.E!=null){const pi=hj.E;
+      [...ETRA,...EENG].forEach(([k,,,x,y])=>txt(pi,x,y,p.v[k],{max:104}));
+      EUB.forEach(([k,,,x,y])=>txt(pi,x,y,p.v[k],{max:52}));
+      ETOR.forEach(([k,,,x,y])=>txt(pi,x,y,p.v[k],{max:ELARGO.has(k)?425:200}))}
+    if(hj.L!=null){const pi=hj.L,pg=pgs[pi],Hp=pg.getHeight();
+      PLID.forEach(([k,,,x,y],i)=>{if(i>3&&limpio(p.v[k]))pg.drawRectangle({x:169.6,y:Hp-y-3,width:112.2,height:18.2,color:rgb(0.71765,0.87059,0.9098)}); // tapa el modelo «e _ 70/221*_ _ _ _ _»
+        txt(pi,x,y,p.v[k],{max:108})});
+      PLDIM.forEach(([k,,,x,y])=>txt(pi,x,y,p.v[k],{max:108}));
+      const d=limpio(p.v.pldesc);if(d){const W=484;let s=9,L;
+        const partir=s=>{const o=[''];for(const w of d.split(' ')){const t=(o[o.length-1]+' '+w).trim();if(R.widthOfTextAtSize(t,s)>W&&o[o.length-1])o.push(w);else o[o.length-1]=t}return o};
+        while((L=partir(s)).length>3&&s>6)s-=0.5;
+        L.slice(0,3).forEach((l,i)=>txt(pi,54,343.1+i*24.4,l,{s}))}
+      PLTOR.forEach(([k,,,x,y])=>txt(pi,x,y,p.v[k],{max:366}))}
     return new Blob([await pdf.save()],{type:'application/pdf'});
   }
   async function crear(){
     if(!P)return;guardarYa();const p=P;
     const falta=[!p.v.marca&&'la marca',!p.v.matricula&&'la matrícula',!p.v.bastidor&&'el bastidor',
       ...DIM.filter(f=>f[1].startsWith('(*)')&&!norm(p.v[f[0]])).map(f=>f[1].replace('(*) ','')),
-      p.grua&&!GID.some(f=>norm(p.v[f[0]]))&&'la identificación de la grúa'].filter(Boolean);
+      p.grua&&!GID.some(f=>norm(p.v[f[0]]))&&'la identificación de la grúa',hojas(p).basc&&!p.v.bsmont&&'el tipo de montaje del basculante'].filter(Boolean);
+    const H=hojas(p),extra=[p.grua&&'la grúa (12)',H.basc&&'el basculante (12)',H.plat&&'la plataforma elevadora (12)',H.eng&&'el enganche (13)'].filter(Boolean),nh=3+extra.length;
     showMsg('Preparando el PDF…');
     let blob;try{blob=await pdfDe(p)}catch(e){showMsg('No se pudo preparar el PDF: '+(e&&e.message||e),true);return}
     $('#msg').hidden=true;p.pdf=true;guardarYa();
     const cl=x=>(x||'').replace(/[\\/:*?"<>|]+/g,'.').replace(/\s+/g,'');
-    const name=`Datos proyecto ${[p.v.marca,cl(p.v.matricula)||cl(p.v.bastidor)].filter(Boolean).join(' ')||'reforma'}${p.grua?' con grua':''}.pdf`;
+    const name=`Datos proyecto ${[p.v.marca,cl(p.v.matricula)||cl(p.v.bastidor)].filter(Boolean).join(' ')||'reforma'}${p.grua?' con grua':''}${H.basc?' basculante':''}${H.plat?' plataforma':''}${H.eng?' enganche':''}.pdf`;
     const subject=`REFORMA ${[p.v.marca,p.v.matricula].filter(Boolean).join(' ')}`.trim();
-    const body=['DATOS PARA PROYECTO DE REFORMA'+(p.grua?' (CON GRÚA)':''),'Marca: '+(p.v.marca||''),'Matrícula: '+(p.v.matricula||''),'Nº de bastidor: '+(p.v.bastidor||''),'','PDF adjunto: '+name].join('\n');
+    const body=['DATOS PARA PROYECTO DE REFORMA'+(extra.length?' (CON '+[p.grua&&'GRÚA',H.basc&&'BASCULANTE',H.plat&&'PLATAFORMA ELEVADORA',H.eng&&'ENGANCHE'].filter(Boolean).join(', ')+')':''),'Marca: '+(p.v.marca||''),'Matrícula: '+(p.v.matricula||''),'Nº de bastidor: '+(p.v.bastidor||''),'','PDF adjunto: '+name].join('\n');
     const L={blob,name,subject,body,pdf:true,mime:'application/pdf'};
-    ask('PDF listo',`<p><b>${esc(name)}</b></p><p class="hint">${p.grua?'4 hojas: la reforma (1-11) y la grúa (12).':'3 hojas (apartados 1-11), sin la hoja de la grúa.'}</p>${falta.length?`<p class="hint" style="color:var(--bad)">Falta ${esc(falta.join(', '))}.</p>`:''}<p class="hint">Por correo va adjunto, con el asunto «${esc(subject)}».</p>`,
+    ask('PDF listo',`<p><b>${esc(name)}</b></p><p class="hint">${extra.length?nh+' hojas: la reforma (1-11) y '+extra.join(', ').replace(/, ([^,]*)$/,' y $1')+'.':'3 hojas (apartados 1-11), sin hojas añadidas.'}</p>${falta.length?`<p class="hint" style="color:var(--bad)">Falta ${esc(falta.join(', '))}.</p>`:''}<p class="hint">Por correo va adjunto, con el asunto «${esc(subject)}».</p>`,
       [['Solo guardar','',()=>saveWord(L)],['Enviar por correo','primary',()=>sendWord(L)]]);
   }
   return {abrirMenu,abrirLista,pdfDe,nuevo,get P(){return P},set P(v){P=v},pintar,cargar};
