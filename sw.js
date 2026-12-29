@@ -1,9 +1,9 @@
 /* App COP sin conexión: la app (index.html) va primero por la red, para coger siempre la última versión, y sin red sale la
    guardada; las librerías (jszip, pdf.js, lector de fotos, letras), que llevan versión fija, se guardan la primera vez. */
-const V='cop-0a6292e118';
+const V='cop-72e5e34d7e';
 const COMP='cop-compartido'; // el COC que llega desde «Compartir» del móvil, hasta que la app lo recoge
 const OCR='cop-ocr'; // lector de fotos sin internet (unos 43 MB): no se borra al actualizar la app; si cambian los modelos, cambia su ruta (nov. 2026: det6, rec6 y keys6)
-const AYU='cop-ayuda'; // vídeos y pósters de la ayuda «?»: se guardan la primera vez que se ven (sirven sin cobertura) y no se borran al actualizar; si se rehace un vídeo, cambiar este nombre
+const AYU='cop-ayuda-3d'; // vídeos y pósters de la ayuda «?»: se guardan la primera vez que se ven (sirven sin cobertura) y no se borran al actualizar; si se rehace un vídeo, cambiar este nombre
 const APP=['./','palfinger-datos.js','pesaje-datos.js','reformas-datos.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable.png','apple-touch-icon.png',
   // librerías en la propia web (3 dic): guardadas desde el principio para que el COC en PDF, la vista previa, etc. vayan sin internet
   'lib/jszip.min.js','lib/pdfjs/pdf.min.js','lib/pdfjs/pdf.worker.min.js','lib/docx-preview.min.js'];
