@@ -3581,7 +3581,7 @@ const CocLector=(()=>{
   const resto=t=>t.includes(':')?tras(t):t.replace(/^\d{1,2}(?:\.\d{1,2}){0,3}\.?\s*/,''); // sin «:» (COC en alemán): la línea sin el número
   const VIN=/\b(?=[A-HJ-NPR-Z0-9]*\d)(?=[A-HJ-NPR-Z0-9]*[A-HJ-NPR-Z])[A-HJ-NPR-Z0-9]{17}\b/;
   // bastidor leído por OCR: en un VIN no hay O, I ni Q, así que son 0, 1 y 0
-  const vinDe=t=>{for(const w of String(t||'').toUpperCase().match(/\b[A-Z0-9]{17}\b/g)||[]){const v=w.replace(/O|Q/g,'0').replace(/I/g,'1');if(VIN.test(v))return v}return null};
+  const vinDe=t=>{for(const w of String(t||'').toUpperCase().match(/\b[A-Z0-9]{17}\b/g)||[]){const v=w.replace(/O|Q/g,'0').replace(/I/g,'1');if(VIN.test(v)&&(w.match(/\d/g)||[]).length>=3)return v}return null}; // («ANTIEMPOTRAMIENTO» no)
   // etiquetas del COC en inglés (van sin «:»); el OCR cambia alguna letra, por eso son flexibles
   // y en alemán (Mercedes, MAN): «0.1 Fabrikmarke (Firmenname des Herstellers) Mercedes-Benz»
   const EN={'0.1':/^\W*(Make|Fabrikmarke|Marca)\b[^)]*\)?/i,'0.2.1':/^\W*(Commercial\S{0,2}\s+name|Handelsbezeichnung|\S?enominaci[oó]n(es)?\s+comercial)\S*/i,'0.4':/^(Veh\S{1,3}e\s+cat\S*|Fahrzeugklasse)\S*/i,'0.10':/^.*?(number|nummer)\b/i};
@@ -3942,8 +3942,26 @@ const CocLector=(()=>{
   function filasTexto(its,tol){const out=[];
     for(const i of [...its].sort((a,b)=>a.y-b.y)){const f=out.find(f=>Math.abs(f.y-i.y)<=tol);if(f){f.its.push(i);f.y=f.its.reduce((a,j)=>a+j.y,0)/f.its.length}else out.push({y:i.y,its:[i]})}
     return out.map(f=>f.its.sort((a,b)=>a.x-b.x).map(i=>String(i.s).trim()).join(' '))}
+  // qué casilla le toca a una línea por lo que pone: el bastidor solo puede ir en la E, la categoría en la J… (ficha de Volvo, 29 dic:
+  // los datos van media casilla más arriba y el bastidor quedaba a la altura de la D.3)
+  const suCasilla=t=>{t=String(t).trim();if(/^\W*[A-Z0-9]{17}\W*$/i.test(t)&&vinDe(t))return 'E';if(/^\W*[MNO][1-4]G?\W*$/.test(t))return 'J';
+    if(/^\W*[A-Z0-9_.\-]{3,}\s*\/\s*[A-Z0-9_.\-]{2,}\s*\/\s*[A-Z0-9_.\-]{3,}\W*$/i.test(t))return 'D.2';if(new RegExp('^\\W*(?:'+HOMOL.source+')\\W*$',HOMOL.flags.replace('g','')).test(t))return 'K';return null};
+  // las hojas de la ficha: suele venir por triplicado (industria, usuario y tráfico) con los mismos datos. Manda la que mejor se lee y
+  // las otras rellenan lo que falta; en los códigos, lo que digan dos copias
   function fichaC(items){
-    const {its,k:{cols,paso}}=fichaPagina(items);
+    const hojas=[...new Set(items.map(i=>i.pg))].map(pg=>{const its=items.filter(i=>i.pg===pg&&String(i.s).trim());if(!its.length)return null;
+      const k=casillas(its);return {n:k.cols.slice(0,2).reduce((a,c)=>a+(c.vistos?c.vistos.length:0),0),its,k}}).filter(Boolean).sort((a,b)=>b.n-a.n);
+    const r=fichaHoja(hojas[0]);if(hojas.length<2||hojas[1].n<8)return r;
+    const J=v=>JSON.stringify(v),NUM=['mmta_total','mmta_ejes','mma_total','mma_ejes','mmtc','distancia_ejes','mmr_barra','bastidor'],ll=a=>(a||[]).filter(Boolean).length;
+    const otras=hojas.slice(1).filter(h=>h.n>=8).map(h=>{try{return fichaHoja(h)}catch(e){return null}}).filter(o=>{if(!o)return false;
+      const c=NUM.filter(k=>o[k]&&r[k]);return c.filter(k=>J(o[k])===J(r[k])).length>=3&&c.filter(k=>J(o[k])!==J(r[k])).length<=1});
+    for(const k of ['marca','tipo','variante','version','denominacion_comercial','categoria','bastidor','homologacion']){const v={};for(const o of [r,...otras])if(o[k])v[o[k]]=(v[o[k]]||0)+1;
+      const m=Object.entries(v).sort((a,b)=>b[1]-a[1])[0];if(m&&(!r[k]||(m[1]>=2&&v[r[k]]===1)))r[k]=m[0]}
+    for(const o of otras){for(const k in o)if((r[k]===null||r[k]===undefined)&&o[k]!==null&&k!=='indices_carga')r[k]=o[k];
+      if(ll(o.neumaticos)>=ll(r.neumaticos)&&(o.neumaticos||[]).every((m,e)=>!m||!(r.neumaticos||[])[e]||r.neumaticos[e]===m)&&ll(o.indices_carga)>=ll(r.indices_carga)&&ll(o.neumaticos)){r.neumaticos=o.neumaticos;r.indices_carga=o.indices_carga}}
+    return r;
+  }
+  function fichaHoja({its,k:{cols,paso}}){
     // cada línea de datos con su casilla. Los datos van impresos encima del impreso y a veces descolocados: en la ficha de Volvo
     // (C561622, 24 nov) suben poco a poco hasta media casilla (FMX entre D.2 y D.3). Se reparten en orden de arriba abajo, una
     // línea por casilla, con la más cercana (hasta 0,8 casillas), y no solo las que caen a la misma altura
@@ -3954,9 +3972,15 @@ const CocLector=(()=>{
       filas.sort((a,b)=>a.y-b.y);
       const cs=c.cod.map((cod,k)=>({cod,y:c.y[k]})).filter(o=>o.y!==null&&o.y!==undefined).sort((a,b)=>a.y-b.y);
       const n=filas.length,m=cs.length,tol=paso*.8,F=[...Array(n+1)].map(()=>new Array(m+1).fill(0)),P=[...Array(n+1)].map(()=>new Array(m+1).fill(0));
+      const suya=filas.map(f=>{const q=g?null:suCasilla([...f.its].sort((a,b)=>a.x-b.x).map(i=>i.s).join(' '));return q&&cs.some(o=>o.cod===q)?q:null});
       for(let i=1;i<=n;i++)for(let j=1;j<=m;j++){let b=F[i-1][j],p=1;if(F[i][j-1]>b){b=F[i][j-1];p=2}
-        const d=Math.abs(filas[i-1].y-cs[j-1].y);if(d<=tol&&F[i-1][j-1]+paso-d>b){b=F[i-1][j-1]+paso-d;p=3}F[i][j]=b;P[i][j]=p}
+        const q=suya[i-1],es=q===cs[j-1].cod,d=Math.abs(filas[i-1].y-cs[j-1].y),v=q&&!es?-1:es?paso*3-d:paso-d;
+        if(v>0&&d<=(es?paso*1.6:tol)&&F[i-1][j-1]+v>b){b=F[i-1][j-1]+v;p=3}F[i][j]=b;P[i][j]=p}
       for(let i=n,j=m;i>0&&j>0;){const p=P[i][j];if(p===3){out[cs[j-1].cod]=filas[i-1].its.sort((a,b)=>a.x-b.x).map(i=>String(i.s).trim()).join(' ');i--;j--}else if(p===2)j--;else i--}
+      // entre la D.2 y la E solo está la D.3, y encima de la D.2, la D.1: si hay una línea en su sitio, es ella aunque quede lejos de su casilla
+      if(!g){const d2=suya.indexOf('D.2'),e=suya.indexOf('E'),t=f=>[...f.its].sort((a,b)=>a.x-b.x).map(i=>String(i.s).trim()).join(' ');
+        if(d2>=0&&e===d2+2&&/[A-Za-z0-9]{2}/.test(t(filas[d2+1])))out['D.3']=t(filas[d2+1]);
+        if(d2>0&&filas[d2].y-filas[d2-1].y<paso*1.5&&/^\W*\p{L}[\p{L} .\-]{2,}\W*$/u.test(t(filas[d2-1])))out['D.1']=t(filas[d2-1])}
       return out});
     const dato=code=>{const g=cols.findIndex(c=>c.cod.includes(code));if(g<0)return null;
       const v=String(datos[g][code]||'').replace(/[|\[\]{}]/g,' ').replace(/\s+/g,' ').trim();
@@ -3967,7 +3991,7 @@ const CocLector=(()=>{
     r.marca=dato('D.1');
     const d2=(dato('D.2')||'').replace(/\s*\/\s*/g,'/').split('/').map(s=>s.trim()); // tipo / variante / versión
     r.tipo=d2[0]||null;r.variante=d2[1]||null;r.version=d2[2]||null;
-    r.denominacion_comercial=dato('D.3');
+    r.denominacion_comercial=dato('D.3');if(r.denominacion_comercial&&suCasilla(r.denominacion_comercial))r.denominacion_comercial=null; // nunca el bastidor ni otra casilla
     const cat=(dato('J')||'').match(/\b([MNO][1-4]G?|L\d[A-Z]?|T\d)\b/);
     const catSuelta=cat?null:its.map(i=>String(i.s).trim()).find(s=>/^[MN][1-3]G?$|^O[1-4]$/.test(s));
     r.categoria=cat?cat[1]:catSuelta||null;
@@ -4034,7 +4058,8 @@ const CocLector=(()=>{
     r.indices_carga=ni.length?Array.from(ni,v=>v||null):null;
     return r;
   }
-  return {lineas,campos,leer,ruedas,zonaRuedas:items=>puntos35(items).map(a=>({pg:a.pg,x:a.letrero?Math.max(0,a.x-40):a.x,y:a.y,h:a.h||8,y1:finRuedas(items,a)})),cuantos,vinMarca,esHojaCO2,hojaCO2,esFichaC,fichaC};
+  return {lineas,campos,leer,ruedas,zonaRuedas:items=>puntos35(items).map(a=>({pg:a.pg,x:a.letrero?Math.max(0,a.x-40):a.x,y:a.y,h:a.h||8,y1:finRuedas(items,a)})),cuantos,vinMarca,esHojaCO2,hojaCO2,esFichaC,fichaC,vinDe,
+    zonaFicha:items=>{const f=fichaPagina(items),c=f&&f.k.cols[0];if(!c||c.x===null||!c.y||c.vistos.length<4)return null;const y=q=>c.y[c.cod.indexOf(q)],a=y('D.1'),b=y('J')||y('E');return a&&b?{x:c.x,y0:a-f.k.paso*1.6,y1:b+f.k.paso*.9}:null}};
 })();
 if(typeof module!=='undefined')module.exports=CocLector;
 
@@ -4325,8 +4350,10 @@ async function tiraCodigos(h,its,pg){
   const W=h.width,k=(h.height>W?595:842)/W,s=i=>String(i.s).trim();
   let x0=0,x1=W*k,y0,y1;
   if(CocLector.esFichaC(its)){ // ficha técnica: las casillas D.1 a K, en la primera columna
-    const d=its.filter(i=>/^D[.,]?[123]$/i.test(s(i))).sort((a,b)=>a.x-b.x);if(!d.length||its.some(i=>/^(Marca|Tipo\/Var\S*)$/i.test(s(i))&&d.some(j=>Math.abs(j.y-i.y)<5)))return null; // (el dorso, con lo que significa cada casilla)
-    const c=d.filter(i=>Math.abs(i.x-d[0].x)<20),ys=c.map(i=>i.y);y0=Math.min(...ys)-22;y1=Math.max(...ys)+45;x0=Math.max(0,d[0].x-6);
+    const d=its.filter(i=>/^D[.,]?[123]$/i.test(s(i))).sort((a,b)=>a.x-b.x);if(its.some(i=>/^(Marca|Tipo\/Var\S*)$/i.test(s(i))&&(!d.length||d.some(j=>Math.abs(j.y-i.y)<5))))return null; // (el dorso, con lo que significa cada casilla)
+    const z=CocLector.zonaFicha(its);if(!d.length&&!z)return null;
+    if(!d.length){x0=Math.max(0,z.x-6);y0=z.y0;y1=z.y1}else{ // (sin las D leídas, por las demás casillas de su columna)
+    const c=d.filter(i=>Math.abs(i.x-d[0].x)<20),ys=c.map(i=>i.y);y0=Math.min(...ys)-22;y1=Math.max(...ys)+45;x0=Math.max(0,d[0].x-6)}
     const sig=its.filter(i=>/^(G|G[.,]2|F[.,][12]|F[.,]1[.,]1|O[.,]1)$/i.test(s(i))&&i.x>x0+90).map(i=>i.x).sort((a,b)=>a-b);if(sig.length>=2)x1=sig[sig.length>>1]-4;
   }else{ // COC: de la marca (0.1) a la denominación (0.2.1), por sus etiquetas
     const v=its.filter(i=>/^\W?Varia(nte?|nt[ea]?)\W*$/i.test(s(i))).sort((a,b)=>a.y-b.y||a.x-b.x)[0],r=its.filter(i=>/^\W?Versi[oó]n\W*$/i.test(s(i))&&(!v||i.y>v.y-8)).sort((a,b)=>a.y-b.y)[0];
@@ -4398,14 +4425,15 @@ function cocDatos(items,pags){
       const pisa=(a,b)=>Math.abs((a.y-a.h/2)-(b.y-b.h/2))<Math.max(3,Math.min(a.h,b.h)*.6)&&Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>Math.min(a.w,b.w)*.3;
       const fija=i=>/^\(?(\d{1,2}([.,]\d{1,2})+|[A-Z]([.,]\d){0,2}|[A-Z][.,][A-Z])[.,]?\)?$/.test(String(i.s).trim());
       const fijas=items.filter(i=>i.pg===t.pg&&fija(i)),nue=t.its.filter(i=>!fijas.some(f=>pisa(f,i)));
-      e=!CocLector.esFichaC(items)?CocLector.leer(t.its):lee([...items.filter(i=>i.pg!==t.pg||fija(i)||!nue.some(n=>pisa(i,n))),...nue]);
+      e=!CocLector.esFichaC(items)?CocLector.leer(t.its):CocLector.fichaC([...items.filter(i=>i.pg===t.pg&&(fija(i)||!nue.some(n=>pisa(i,n)))),...nue]);
     }catch(x){continue}
-    const sc=v=>{const p=String(v).replace(/\s/g,'');const l=t.its.filter(i=>p.includes(i.s.replace(/[:.,]+$/,''))||i.s.includes(p));return l.length?Math.min(...l.map(i=>i.sc)):0};
+    const sc=v=>{const p=String(v).replace(/\s/g,'');const l=t.its.filter(i=>p.includes(i.s.replace(/[:.,\/]+$/,'').replace(/^\/+/,''))||i.s.includes(p));return l.length?Math.min(...l.map(i=>i.sc)):0};
     if(!d.categoria&&/^([MNO][1-4]G?)$/.test(e.categoria||'')&&sc(e.categoria)>=0.85)d.categoria=e.categoria;
-    for(const k of COC_COD){const a=d[k],b=k==='denominacion_comercial'&&e[k]?String(e[k]).replace(/^(?:\W*(?:commercial|names?|comercial(?:es)?)(?:\(s\))?\W*\s)+/i,''):e[k];if(!b||a===b||sc(b)<0.85||/^N\s?[\/.]\s?A\b/i.test(b)||String(b).length>45||/homolog|vehic|fabric/i.test(b))continue;
+    for(const k of COC_COD){const a=d[k],b=k==='denominacion_comercial'&&e[k]?String(e[k]).replace(/^(?:\W*(?:commercial|names?|comercial(?:es)?)(?:\(s\))?\W*\s)+/i,''):e[k];if(!b||a===b||sc(b)<0.85||(k==='denominacion_comercial'&&CocLector.vinDe(String(b)))||b===d.bastidor||/^N\s?[\/.]\s?A\b/i.test(b)||String(b).length>45||/homolog|vehic|fabric/i.test(b))continue;
       const la=String(a||'').replace(/\s/g,'').length,lb=String(b).replace(/\s/g,'').length;
       if(!a||(lb>=la-(sc(b)>0.93?2:1)&&!String(b).startsWith(a+' ')))d[k]=b}
   }
+  if(d.denominacion_comercial&&d.denominacion_comercial===d.bastidor)d.denominacion_comercial=null; // el bastidor no es un nombre
   try{cocMedidas(d,pags);cocRuedas(d,pags)}catch(e){console.warn('ruedas',e)}
   return d;
 }
@@ -4580,7 +4608,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
   }catch(e){}
 // «Pregúntale a Claude» quitado (lo pidió Daniel, 25 oct); queda la versión bajo el inicio
-{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Beta del 29 dic, 10:50 (sobre la versión del 29 dic, 10:50)';$('#homeNote').after(v);}
+{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Beta del 29 dic, 11:01 (sobre la versión del 29 dic, 11:01)';$('#homeNote').after(v);}
 // COC compartido desde otra app del móvil (Archivos, Outlook, WhatsApp…: «Compartir» → COP). El service worker lo deja en la
 // caché «cop-compartido» y abre la app con ?compartido=N; aquí se recoge y sigue igual que «Añadir COC» desde el inicio
 async function recibirCompartido(){
