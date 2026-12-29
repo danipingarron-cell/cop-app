@@ -3669,7 +3669,7 @@ const CocLector=(()=>{
     // el 172 de la línea de abajo; en el MAN alemán salen juntas las columnas «96/53/EC» y «ES»)
     if(r.mma_total!==null&&(r.mma_total<1000||(r.mmta_total&&r.mma_total>r.mmta_total)))r.mma_total=null;
     if(r.mma_ejes&&(!r.mma_total||(r.mmta_ejes&&(r.mma_ejes.length!==r.mmta_ejes.length||r.mma_ejes.some((v,k)=>v!==null&&r.mmta_ejes[k]&&v>r.mmta_ejes[k])))))r.mma_ejes=null;
-    r.mmtc=kg(valor('16.4'),60000);
+    r.mmtc=kg(valor('16.4'),90000); // hasta 90 t: un Renault K 8x4 pone 78000 (28 dic)
     // tablas con varios puntos en una fila y sus datos al final, en el mismo orden (DAF):
     // «18.3 Remolque de eje 18.3.1 Remolque con 18.4 Remolque sin 24403 kg 24403 kg 750 kg»
     const fila={};
@@ -3704,6 +3704,9 @@ const CocLector=(()=>{
       if(i4<0)i4=T.findIndex(t=>/Distancia\s+entre\s+ejes|(^|\s)Wheelbase\b/i.test(t)&&!/^4\.1/.test(t));
       for(const t of T)if(/^4\.?\s/.test(t)&&/ejes|wheel|axle|radstand|achsabst|empattement/i.test(t)){const d=distDe(resto(t));if(d.filter(Boolean).length>1){dist=d;break}} // varios ejes en el punto 4: «4 Achsabstände 1-2 1750 mm 2-3 4000 mm 3-4 1350 mm» (Mercedes; encima va «4 Radstand 7100 mm», la suma)
       const v=i4<0?null:num(tras(T[i4])||(T[i4].includes(':')?'':T[i4].replace(/^.*?(Wheelbase|ejes)\b/i,'')));if(!dist[0]&&enRango(v))dist[0]=v}
+    // la total y las parciales en la misma fila: «4. Distancia entre ejes 4.1 Espacio entre ejes 6450 mm 5050 mm 1400 mm» (DAF, 28 dic):
+    // si la primera es la suma de las otras, es la total
+    if(dist.length>=3&&dist.every(v=>v)&&dist[0]===dist.slice(1).reduce((a,v)=>a+v,0))dist=dist.slice(1);
     // con varios ejes, el punto 4 (Radstand / distancia entre ejes) es la suma de las distancias (Mercedes: «4 Radstand 6500 mm»). Si
     // no cuadra, la que tiene una cifra mal leída se arregla («3490» → 3400, 15 dic): solo si una sola cifra cambiada lo cuadra
     {const i4=T.findIndex(t=>/^4\.?\s+(Radstand|Wheelbase|Distancia\s+entre\s+ejes|Empattement)\b/i.test(t)),R=i4<0?null:num(resto(T[i4]).replace(/^\D*/,''));
@@ -4175,7 +4178,7 @@ function binLimpia(c,u){const x=c.getContext('2d'),im=x.getImageData(0,0,c.width
 // los códigos largos (bastidor, versión) se releen con el lector de las fotos (PaddleOCR, el de la cámara), que lee esta letra de máquina
 // mucho mejor que el de texto: en el COC de Isuzu (19 nov) el de texto daba «JALFRASOKR7OD0028» y este «JALFRR90KR7000028», como pone.
 // g: la página en gris tal como se leyó (mismo tamaño). Si el lector de fotos no está (no descargado y sin internet), se queda lo leído
-async function releerCodigos(g,its,numeros){
+async function releerCodigos(g,its,numeros,h){
   if(typeof LectorLocal==='undefined'||!LectorLocal.linea)return;
   const k=(g.height>g.width?595:842)/g.width;
   // letras y cifras, o solo letras si es tan largo como un bastidor («JALFRADONRTODOOZS»)
@@ -4185,20 +4188,83 @@ async function releerCodigos(g,its,numeros){
   const NUM=/^\d[\d\/.,]{1,9}[A-Z]?$/,num=i=>{const s=String(i.s).replace(/[,:;]+$/,'');return numeros&&NUM.test(s)&&/[689]/.test(s)?s:null};
   // alto de la letra: el de la mayoría de las palabras (la caja de una palabra coge a veces lo que tiene encima)
   const hs=its.filter(i=>String(i.s).length>=3).map(i=>i.h).sort((a,b)=>a-b),hm=hs.length?hs[hs.length>>1]:1e9;
-  const trozo=(x0,y0,w,h)=>{const cr=document.createElement('canvas');cr.width=Math.max(8,Math.round(w));cr.height=Math.max(8,Math.round(h));
-    const x=cr.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cr.width,cr.height);x.drawImage(g,-Math.round(x0),-Math.round(y0));return cr};
-  const vale=(r,s,n)=>{const t=r.t.replace(/\s+/g,'');if(r.sc<0.9)return null;
+  const trozo=(x0,y0,w,al,de)=>{const cr=document.createElement('canvas');cr.width=Math.max(8,Math.round(w));cr.height=Math.max(8,Math.round(al));
+    const x=cr.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cr.width,cr.height);x.drawImage(de||g,-Math.round(x0),-Math.round(y0));return cr};
+  const vale=(r,s,n)=>{let t=r.t.replace(/\s+/g,'');const pie=t.match(/^\d{0,2}[\/|]([A-HJ-NPR-Z0-9]{17})$/);if(pie)t=pie[1]; // «3 / TYB…», el pie de página
+   if(r.sc<0.9)return null;
     if(n)return NUM.test(t)&&t.length===s.length?t:null;
     return /^[A-Za-z0-9]+$/.test(t)&&(t.match(/[a-z]/g)||[]).length<=1&&Math.abs(t.length-s.length)<=2?t:null}; // «…A3EC3Ax» (Scania)
   const lista=[...its.filter(cod).slice(0,16).map(i=>[i,cod(i),false]),...its.filter(i=>!cod(i)&&num(i)).slice(0,60).map(i=>[i,num(i),true])];
   for(const [i,s,n] of lista){const a=Math.min(i.h,hm*1.5)/k,w=i.w/k;
-    try{let t=vale(await LectorLocal.linea(trozo(i.x/k-a*.6,i.y/k-a*1.35,w+a*1.2,a*1.7)),s,n);
+    // 28 dic: primero en la página tal como viene, sin limpiar: la limpieza se come trazos («TYBFEA51…» de los COC de Fuso salía «TYBFEAS1…»)
+    try{let t=null;if(h&&!n){const kh=(h.height>h.width?595:842)/h.width,b=Math.min(i.h,hm*1.5)/kh;t=vale(await LectorLocal.linea(trozo(i.x/kh-b*.6,i.y/kh-b*1.35,i.w/kh+b*1.2,b*1.7,h)),s,n)}
+      if(!t)t=vale(await LectorLocal.linea(trozo(i.x/k-a*.6,i.y/k-a*1.35,w+a*1.2,a*1.7)),s,n);
       // si no sale claro (la caja no estaba justa), se busca la línea en un trozo más grande, como en las fotos
       if(!t&&!n)for(const l of await LectorLocal.leer(trozo(i.x/k-a,i.y/k-a*2.2,w+a*2,a*3.2)))if(!t)t=vale({t:l.t,sc:l.sc},s);
       if(t)i.s=t}catch(e){console.warn('lector de fotos',e);return}}
 }
+// 28 dic: el trozo del COC o de la ficha con el tipo, la variante, la versión y la denominación se lee además entero con el lector de las
+// fotos, que acierta más en los códigos («E500OD201Z1201D»; el de texto, «E5000D20171201D») y lee el blanco sobre negro. El de texto
+// sigue mandando en lo demás (tablas y masas). Devuelve dónde está el trozo y sus palabras, en los mismos puntos que its
+function alDerecho(c){ // las casillas oscuras con la letra en blanco (COC de Fuso, con la variante y la versión resaltadas), al revés
+  const B=8,w=Math.floor(c.width/B),h=Math.floor(c.height/B),X=c.getContext('2d',{willReadFrequently:true}),p=document.createElement('canvas');p.width=w;p.height=h;
+  const x=p.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,w,h);const d=x.getImageData(0,0,w,h).data,osc=new Uint8Array(w*h);
+  // oscuro de verdad: la media de un trozo de 5 × 3 cuadros
+  for(let j=1;j<h-1;j++)for(let i=2;i<w-2;i++){let a=0;for(let v=-1;v<=1;v++)for(let u=-2;u<=2;u++){const q=((j+v)*w+i+u)*4;a+=d[q]*.3+d[q+1]*.59+d[q+2]*.11}osc[j*w+i]=a/15<125?1:0}
+  // tiras de filas seguidas con un tramo oscuro largo (al menos la décima parte del ancho)
+  const tramo=j=>{let m=null,a=-1;for(let i=0;i<=w;i++){const o=i<w&&osc[j*w+i];if(o&&a<0)a=i;if(!o&&a>=0){if(i-a>=w*.1&&(!m||i-a>m[1]-m[0]))m=[a,i];a=-1}}return m};
+  for(let j=0;j<h;j++){const t=tramo(j);if(!t)continue;let k=j,a=t[0],b=t[1];for(let n;k+1<h&&(n=tramo(k+1));k++){a=Math.min(a,n[0]);b=Math.max(b,n[1])}
+    if(k>j){const X0=Math.max(0,(a-2)*B),Y0=Math.max(0,(j-1)*B),ww=Math.min(c.width-X0,(b-a+4)*B),hh=Math.min(c.height-Y0,(k-j+3)*B),im=X.getImageData(X0,Y0,ww,hh),e=im.data;
+      for(let q=0;q<e.length;q+=4){e[q]=255-e[q];e[q+1]=255-e[q+1];e[q+2]=255-e[q+2]}X.putImageData(im,X0,Y0)}
+    j=k}
+}
+async function tiraCodigos(h,its,pg){
+  if(typeof LectorLocal==='undefined'||!LectorLocal._||!its.length)return null;
+  const W=h.width,k=(h.height>W?595:842)/W,s=i=>String(i.s).trim();
+  let x0=0,x1=W*k,y0,y1;
+  if(CocLector.esFichaC(its)){ // ficha técnica: las casillas D.1 a K, en la primera columna
+    const d=its.filter(i=>/^D[.,]?[123]$/i.test(s(i))).sort((a,b)=>a.x-b.x);if(!d.length||its.some(i=>/^(Marca|Tipo\/Var\S*)$/i.test(s(i))&&d.some(j=>Math.abs(j.y-i.y)<5)))return null; // (el dorso, con lo que significa cada casilla)
+    const c=d.filter(i=>Math.abs(i.x-d[0].x)<20),ys=c.map(i=>i.y);y0=Math.min(...ys)-22;y1=Math.max(...ys)+45;x0=Math.max(0,d[0].x-6);
+    const sig=its.filter(i=>/^(G|G[.,]2|F[.,][12]|F[.,]1[.,]1|O[.,]1)$/i.test(s(i))&&i.x>x0+90).map(i=>i.x).sort((a,b)=>a-b);if(sig.length>=2)x1=sig[sig.length>>1]-4;
+  }else{ // COC: de la marca (0.1) a la denominación (0.2.1), por sus etiquetas
+    const v=its.filter(i=>/^\W?Varia(nte?|nt[ea]?)\W*$/i.test(s(i))).sort((a,b)=>a.y-b.y||a.x-b.x)[0],r=its.filter(i=>/^\W?Versi[oó]n\W*$/i.test(s(i))&&(!v||i.y>v.y-8)).sort((a,b)=>a.y-b.y)[0];
+    if(!v&&!r)return null;const a=v||r,b=r&&r.y-a.y<60?r:a;y0=a.y-50;y1=b.y+54}
+  y0=Math.max(0,y0);y1=Math.min(h.height*k,y1);if(y1-y0<20||x1-x0<60)return null;
+  const c=document.createElement('canvas');c.width=Math.round((x1-x0)/k);c.height=Math.round((y1-y0)/k);const X=c.getContext('2d');X.fillStyle='#fff';X.fillRect(0,0,c.width,c.height);
+  X.drawImage(h,-Math.round(x0/k),-Math.round(y0/k));
+  alDerecho(c);const q=Math.min(1,1536/Math.max(c.width,c.height)),c2=q<1?LectorLocal._.escala(c,Math.round(c.width*q),Math.round(c.height*q)):c,out=[];
+  const L0=(await LectorLocal.leer(c2,null,c,{e0:1})).filter(l=>l.sc>=0.7&&Math.abs(l.a||0)<=0.3);
+  // hoja algo torcida (Renault): lo que se inclinan los textos largos, para que cada dato quede a la altura de su etiqueta
+  const inc=L0.filter(l=>l.w>l.h*6).map(l=>l.a||0).sort((a,b)=>a-b),tan=inc.length>=3?Math.tan(inc[inc.length>>1]):0;
+  for(const l of L0){
+    const L=l.w/q*k,X0=x0+(l.x/q)*k-L/2,Y=y0+((l.y-tan*l.x)/q)*k,H=l.h/q*k,n=Math.max(1,l.t.length);
+    // «F53N3-AN290ZD6ZZZ-5D100…» (DAF): el tipo, la variante y la versión, separados
+    const tx=l.t.replace(/(^|\s)([A-Z0-9]{4,})\s?[-–]\s?([A-Z0-9]{8,})\s?[-–]\s?([A-Z0-9]{12,})$/,'$1$2 - $3 - $4');
+    for(const m of tx.matchAll(/\S+/g))out.push({pg,s:m[0],x:X0+L*m.index/n,y:Y+H*.3,w:L*m[0].length/n,h:H*.75,sc:l.sc})}
+  return out.length?{pg,x0,x1,y0,y1,its:out}:null;
+}
+const COC_COD=['tipo','variante','version','denominacion_comercial'];
+// los datos del COC o de la ficha: los del lector de texto y, en los códigos, los de la tira
+function cocDatos(items,pags){
+  const lee=t=>CocLector.esFichaC(t)?CocLector.fichaC(t):CocLector.leer(t),d=lee(items),T=(pags||[]).map(h=>h.tira).filter(Boolean);
+  for(const t of T){
+    let e;try{
+      // las palabras del lector de texto que pisa alguna de la tira se cambian por ella; los códigos de casilla y las etiquetas se quedan
+      const pisa=(a,b)=>Math.abs((a.y-a.h/2)-(b.y-b.h/2))<Math.max(3,Math.min(a.h,b.h)*.6)&&Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>Math.min(a.w,b.w)*.3;
+      const fija=i=>/^\(?(\d{1,2}([.,]\d{1,2})+|[A-Z]([.,]\d){0,2}|[A-Z][.,][A-Z])[.,]?\)?$/.test(String(i.s).trim());
+      const fijas=items.filter(i=>i.pg===t.pg&&fija(i)),nue=t.its.filter(i=>!fijas.some(f=>pisa(f,i)));
+      e=!CocLector.esFichaC(items)?CocLector.leer(t.its):lee([...items.filter(i=>i.pg!==t.pg||fija(i)||!nue.some(n=>pisa(i,n))),...nue]);
+    }catch(x){continue}
+    const sc=v=>{const p=String(v).replace(/\s/g,'');const l=t.its.filter(i=>p.includes(i.s.replace(/[:.,]+$/,''))||i.s.includes(p));return l.length?Math.min(...l.map(i=>i.sc)):0};
+    if(!d.categoria&&/^([MNO][1-4]G?)$/.test(e.categoria||'')&&sc(e.categoria)>=0.85)d.categoria=e.categoria;
+    for(const k of COC_COD){const a=d[k],b=k==='denominacion_comercial'&&e[k]?String(e[k]).replace(/^(?:\W*(?:commercial|names?|comercial(?:es)?)(?:\(s\))?\W*\s)+/i,''):e[k];if(!b||a===b||sc(b)<0.85||/^N\s?[\/.]\s?A\b/i.test(b)||String(b).length>45||/homolog|vehic|fabric/i.test(b))continue;
+      const la=String(a||'').replace(/\s/g,'').length,lb=String(b).replace(/\s/g,'').length;
+      if(!a||(lb>=la-(sc(b)>0.93?2:1)&&!String(b).startsWith(a+' ')))d[k]=b}
+  }
+  return d;
+}
 async function ocrPagina(h,pg){ // el lector del móvil, una página ya derecha
-  if(!h.escaneo)return await ocrTrozos(FotoPrep.preparar(h),pg);
+  h.tira=null;if(!h.escaneo){const its=await ocrTrozos(FotoPrep.preparar(h),pg);try{h.tira=await tiraCodigos(h,its,pg)}catch(e){console.warn('tira',e)}return its}
   // COC con el cero tachado (Ø) de algunas letras de máquina (Isuzu, 19 nov): se buscan en una copia limpia (fondo igualado y umbral
   // oscuro, sin la mediana, para que el aro no se rompa con el rayado); si salen muchos, la página se lee ampliada ×1,5 con los ceros
   // arreglados. Los demás COC escaneados se leen como antes: limpios, sin la trama de puntos, y con el OCR que busca texto suelto
@@ -4207,7 +4273,7 @@ async function ocrPagina(h,pg){ // el lector del móvil, una página ya derecha
   if(ceroBarrado(im.data,b.width,b.height)>=10){cero=true;g=FotoPrep.plano(copiaLienzo(h,1.5));const c=copiaLienzo(g),im2=binLimpia(c,120);
     ceroBarrado(im2.data,c.width,c.height,true);c.getContext('2d').putImageData(im2,0,0);its=await ocrTrozos(c,pg,'11')}
   else its=await ocrTrozos(Hoja.sinMotas(FotoPrep.escaneo(h)),pg,'11');
-  await releerCodigos(g,its,cero);return its;
+  await releerCodigos(g,its,cero,h);try{h.tira=await tiraCodigos(h,its,pg)}catch(e){console.warn('tira',e)}return its;
 }
 function cocMitades(h){ // la página entera y sus mitades de arriba y de abajo, solapadas y ampliadas (la letra pequeña llega nítida)
   const corta=(y0,y1)=>{const c=document.createElement('canvas');c.width=h.width;c.height=Math.round(y1-y0);c.getContext('2d').drawImage(h,0,-Math.round(y0));return {img:c,max:2000}};
@@ -4241,7 +4307,7 @@ async function cocRepasar(n,pags,its0,g){ // el lector del móvil repasa lo que 
       items.push(...await ocrPagina(pags[k],++pg))}
   }catch(e){linea('El lector del móvil no ha podido repasarlo.');return}finally{OCR_AVISO=null}
   if(n!==COC_N)return;
-  const l=CocLector.esFichaC(items)?CocLector.fichaC(items):CocLector.leer(items),difs=[],igual=[],mas=[];
+  const l=cocDatos(items,pags),difs=[],igual=[],mas=[];
   // lo que Google no ha dado y el lector del móvil sí (la contraseña nacional «e9*NKS*11364*03» de la ficha C de Volvo, 24 nov):
   // se añade a lo leído y el panel se vuelve a pintar con ello
   for(const k of ['mma_total','mma_ejes'])if((g[k]===null||g[k]===undefined)&&l[k]!==null&&l[k]!==undefined)g[k]=l[k];
@@ -4276,7 +4342,7 @@ readCoc=async function(files){
   const nombre=files.length>1?files.length+' archivos':files[0].name;
   showMsg('Leyendo el COC…');COC_FOTO=false;COC_HOJA=false;COC_FICHA=false;COC_GOOGLE=null;
   try{
-    const items=[];let pg=0,nf=0;
+    const items=[];let pg=0,nf=0,leidas=[];
     const fotos=[]; // lienzos para el OCR
     for(const f of files){
       if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)){
@@ -4299,7 +4365,7 @@ readCoc=async function(files){
         else if(/load|initializ/i.test(m.status||''))showMsg('Preparando el lector de fotos (la primera vez se descarga, unos segundos)…')};
       var primera=document.createElement('canvas');primera.width=fotos[0].c.width;primera.height=fotos[0].c.height;primera.getContext('2d').drawImage(fotos[0].c,0,0); // por si hay que repasarla
       // cada hoja derecha y, si trae dos páginas, partida (las páginas que se leen)
-      const pags=[];for(const fo of fotos){nf++;showMsg(`Mirando la foto ${nf} de ${fotos.length}…`);const av=OCR_AVISO;pags.push(...await enderezar(fo));OCR_AVISO=av}
+      const pags=[];leidas=pags;for(const fo of fotos){nf++;showMsg(`Mirando la foto ${nf} de ${fotos.length}…`);const av=OCR_AVISO;pags.push(...await enderezar(fo));OCR_AVISO=av}
       // con la clave de Google (la de las fotos) lo lee Google, más rápido y más fiable que el lector del móvil; el del móvil lo
       // repasa después y marca lo que lee distinto. Sin clave, sin internet o si Google falla, lo lee el móvil como antes.
       if(cocGoogleSi()){const n=++COC_N;COC_NOMBRE=nombre;
@@ -4312,7 +4378,7 @@ readCoc=async function(files){
       OCR_AVISO=null;
     }
     // la ficha técnica (tarjeta ITV) en lugar del COC: trae casi los mismos datos, con sus códigos (D.1, E, F.1…)
-    let data=CocLector.esFichaC(items)?(COC_FICHA=true,CocLector.fichaC(items)):CocLector.leer(items);
+    COC_FICHA=CocLector.esFichaC(items);let data=cocDatos(items,leidas);
     if(!CocLector.cuantos(data)&&CocLector.esHojaCO2(CocLector.lineas(items))){
       // la hoja de CO2 en lugar del COC: se sacan los pocos datos que trae; si es escaneada, la primera página se repasa limpiando la trama
       COC_HOJA=true;let h=CocLector.hojaCO2(CocLector.lineas(items));
@@ -4368,7 +4434,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127
       document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
   }catch(e){}
 // «Pregúntale a Claude» quitado (lo pidió Daniel, 25 oct); queda la versión bajo el inicio
-{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 22 dic, 12:56';$('#homeNote').after(v);}
+{const v=document.createElement('p');v.className='hint homever';v.id='homeVer';v.textContent='Versión del 29 dic, 09:45';$('#homeNote').after(v);}
 // COC compartido desde otra app del móvil (Archivos, Outlook, WhatsApp…: «Compartir» → COP). El service worker lo deja en la
 // caché «cop-compartido» y abre la app con ?compartido=N; aquí se recoge y sigue igual que «Añadir COC» desde el inicio
 async function recibirCompartido(){
@@ -4408,7 +4474,7 @@ const LectorLocal=(()=>{
         const chars=['',...keys.split('\n').filter((c,k,a)=>k<a.length-1||c),' '];
         // solo letras latinas, números y signos (las placas no llevan chino): de cada trozo se mira solo entre esas
         const idx=[];chars.forEach((c,k)=>{if(!k||(c.length===1&&c.charCodeAt(0)<0x250)||c==='°')idx.push(k)});
-        return {det,rec,cls,chars,idx:Int32Array.from(idx),n05:m.n05,max:m.max}};
+        const ix=Int32Array.from(idx);return {det,rec,cls,chars,idx:ix,n05:m.n05,max:m.max,eq:cuadrilla(base,m,ix)}};
       const [m6,m3]=MODELOS;if(window.__OCR_V3)return crea(m3);
       const nuevo=crea(m6);
       // el móvil ya tiene los modelos de antes y los nuevos aún no (recién actualizada la app): si con poca cobertura tardan en bajar,
@@ -4423,6 +4489,30 @@ const LectorLocal=(()=>{
     carga.catch(()=>{carga=null}); // sin internet la primera vez: que se pueda reintentar
     return carga;
   }
+  // Cuadrilla (28 dic): leer los textos es más de la mitad del tiempo de cada foto y se hacía de uno en uno en un solo hilo. Ahora los leen
+  // varios ayudantes a la vez (cada uno con su copia del lector de letras). Si no arrancan (móvil justo de memoria, sin cobertura la
+  // primera vez) o uno falla, se lee como antes, de uno en uno.
+  const AYUDANTE=`let S,O,N,ix;onmessage=async e=>{const m=e.data;try{
+    if(m.ini){importScripts(m.ini+'ort.wasm.min.js');ort.env.wasm.wasmPaths=m.ini;ort.env.wasm.numThreads=1;S=await ort.InferenceSession.create(m.rec);N=S.outputNames[0];ix=m.idx;postMessage({listo:1});return}
+    const o=(await S.run({x:new ort.Tensor('float32',m.d,[1,3,48,m.w])}))[N],[,T,C]=o.dims,d=o.data,q=new Int32Array(T),v=new Float32Array(T),n=ix.length;
+    for(let i=0;i<T;i++){let a=0,b=-1;for(let j=0;j<n;j++){const y=d[i*C+ix[j]];if(y>b){b=y;a=ix[j]}}q[i]=a;v[i]=b}
+    postMessage({id:m.id,q,v},[q.buffer,v.buffer])}catch(x){postMessage({id:m.id,mal:String(x&&x.message||x)})}}`;
+  function cuadrilla(base,m,idx){
+    const nuc=navigator.hardwareConcurrency||2,mem=navigator.deviceMemory||4,n=window.__CUADRILLA!=null?window.__CUADRILLA:mem<3?0:Math.min(3,nuc-2);
+    if(n<2||typeof Worker==='undefined')return null;
+    const q={w:[],cola:[],pide:{},id:0,muerta:false,lista:null,ya:false};let reloj=null;
+    const cae=()=>{q.muerta=true;clearTimeout(reloj);for(const w of q.w)w.terminate();q.w=[];q.cola=[];for(const k in q.pide)q.pide[k].ko(new Error('ayudante'));q.pide={}};
+    // si un ayudante no contesta (Android los para cuando falta memoria), a los 10 s se dejan y se lee como siempre
+    const vigila=()=>{clearTimeout(reloj);if(Object.keys(q.pide).length)reloj=setTimeout(cae,10000)};
+    const da=w=>{const t=q.cola.shift();if(!t){w.libre=true;return}w.libre=false;w.postMessage({id:t.id,d:t.d,w:t.w},[t.d.buffer])};
+    q.lee=(d,w)=>new Promise((ok,ko)=>{const id=++q.id;q.pide[id]={ok,ko};q.cola.push({id,d,w});if(Object.keys(q.pide).length===1)vigila();const l=q.w.find(x=>x.libre);if(l)da(l)});
+    q.lista=(async()=>{const r=await fetch(base+m.rec);if(!r.ok)throw new Error('lector');const buf=new Uint8Array(await r.arrayBuffer()),url=URL.createObjectURL(new Blob([AYUDANTE],{type:'text/javascript'}));
+      const ini=new URL(window.__ORT||ORT,location.href).href;
+      await Promise.all(Array.from({length:n},()=>new Promise((ok,ko)=>{const w=new Worker(url);w.libre=false;q.w.push(w);w.onerror=e=>{ko(new Error(e.message||'ayudante'));cae()};
+        w.onmessage=e=>{const x=e.data;if(x.listo){ok();da(w);return}if(x.mal){ko(new Error(x.mal));cae();return}const p=q.pide[x.id];delete q.pide[x.id];vigila();if(p)p.ok(x);da(w)};
+        w.postMessage({ini,rec:buf,idx})})));q.ya=true;return true})();
+    q.lista.catch(e=>{console.warn('ayudantes del lector',e);cae()});
+    return q}
   // imagen → tensor 1×3×H×W en orden BGR (como se entrenó PaddleOCR)
   function tensor(c,mean,std){
     const w=c.width,h=c.height,d=c.getContext('2d').getImageData(0,0,w,h).data,n=w*h,f=new Float32Array(3*n);
@@ -4478,8 +4568,11 @@ const LectorLocal=(()=>{
     const x=pad.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(cr,0,0,rw,48);
     const t=tensor(pad,[0.5,0.5,0.5],[0.5,0.5,0.5]);
     if(rw<W){const n=48*W;for(let ch=0;ch<3;ch++)for(let yy=0;yy<48;yy++)t.data.fill(0,ch*n+yy*W+rw,ch*n+yy*W+W)} // relleno = 0, como en PaddleOCR
-    const o=(await M.rec.run({x:t}))[M.rec.outputNames[0]],[,T,C]=o.dims,d=o.data,ix=M.idx,ni=ix.length;let s='',prev=0,sc=0,n=0;const px=[];
-    for(let i=0;i<T;i++){let m=0,mv=-1;const b=i*C;for(let q=0;q<ni;q++){const v=d[b+ix[q]];if(v>mv){mv=v;m=ix[q]}}
+    let r=null;if(M.eq&&M.eq.ya&&!M.eq.muerta)try{r=await M.eq.lee(t.data.slice(),W)}catch(e){} // los ayudantes; si no están, aquí mismo
+    if(!r){const o=(await M.rec.run({x:t}))[M.rec.outputNames[0]],[,T,C]=o.dims,d=o.data,ix=M.idx,ni=ix.length;r={q:new Int32Array(T),v:new Float32Array(T)};
+      for(let i=0;i<T;i++){let m=0,mv=-1;const b=i*C;for(let q=0;q<ni;q++){const v=d[b+ix[q]];if(v>mv){mv=v;m=ix[q]}}r.q[i]=m;r.v[i]=mv}}
+    const T=r.q.length;let s='',prev=0,sc=0,n=0;const px=[];
+    for(let i=0;i<T;i++){const m=r.q[i],mv=r.v[i];
       if(m&&m!==prev){const c=M.chars[m]||'';s+=c;for(let q=0;q<c.length;q++)px.push((i+0.5)/T*W/rw);sc+=mv;n++}prev=m}
     const ini=s.length-s.trimStart().length,tt=s.trim();
     return {t:tt,sc:n?sc/n:0,px:px.slice(ini,ini+tt.length)};
@@ -4519,17 +4612,44 @@ const LectorLocal=(()=>{
     const f=hi.width/img.width,corta=c=>recorte(hi,{cx:c.cx*f,cy:c.cy*f,w:c.w*f,h:c.h*f,ang:c.ang});
     const rec=cs.map(c=>{const tumb=c.h>=1.5*c.w;let cr=corta(O.pad?(tumb?{...c,h:c.h+2*O.pad*c.w}:{...c,w:c.w+2*O.pad*c.h}):c);
       if(tumb)cr=gira(cr,-90);return {cr,tumb,rv:0}}); // vertical: se tumba
-    for(const r of rec)r.rv=await reves(M,r.cr);
+    await Promise.all(rec.map(async r=>{r.rv=await reves(M,r.cr)}));
     // ¿del revés? Lo decide la mayoría de los textos largos de la foto (11 nov: un «9000» suelto se leía «0006», y un «66000», «00099»);
     // cada texto decide por su cuenta solo si la foto no lo deja claro o si va tumbado (el «1234T» de las placas)
     let todo=null;if(O.o){let si=0,no=0,n=0;for(const r of rec)if(!r.tumb&&r.cr.width>=3*r.cr.height){n++;if(r.rv>0.9)si+=r.cr.width;else no+=r.cr.width}
       if(n>=3&&Math.max(si,no)>=0.8*(si+no))todo=si>no}
-    for(let k=0;k<cs.length;k++){const r=rec[k],c=cs[k];let del=todo!==null&&!r.tumb?todo:r.rv>0.9;
-      let t=await texto(M,del?gira(r.cr,180):r.cr);if(aviso)aviso('Leyendo la foto…',0.2+0.75*(k+1)/cs.length);
+    if(M.eq&&!M.eq.muerta)await Promise.race([M.eq.lista.catch(()=>{}),new Promise(ok=>setTimeout(ok,4000))]);
+    let hechas=0;const leidas=await Promise.all(rec.map(async(r,k)=>{const c=cs[k];let del=todo!==null&&!r.tumb?todo:r.rv>0.9;
+      let t=await texto(M,del?gira(r.cr,180):r.cr);if(aviso)aviso('Leyendo la foto…',0.2+0.75*(++hechas)/cs.length);
       // la foto no deja claro si va del revés y este texto sale flojo: se lee también al otro lado y vale el que salga mejor (pilotos montados boca abajo)
       if(O.o&&todo===null&&t.sc<0.8&&r.cr.width>=2*r.cr.height){const t2=await texto(M,del?r.cr:gira(r.cr,180));if(t2.sc>t.sc+0.1&&t2.t.replace(/[^A-Za-z0-9]/g,'').length>=2){t=t2;del=!del}}
       if(t.t&&t.sc>0.5&&(t.t.replace(/[^A-Za-z0-9]/g,'').length>=2||/^\(?E\)?$/.test(t.t)||op&&op.pct&&/^\d\s*%/.test(t.t)))
-        lin.push({t:t.t,h:Math.min(c.w,c.h),w:Math.max(c.w,c.h),x:c.cx,y:c.cy,sc:t.sc,a:c.ang+(r.tumb?Math.PI/2:0)+(del?Math.PI:0)})}
+        return {t:t.t,h:Math.min(c.w,c.h),w:Math.max(c.w,c.h),x:c.cx,y:c.cy,sc:t.sc,a:c.ang+(r.tumb?Math.PI/2:0)+(del?Math.PI:0)};return null}));
+    lin.push(...leidas.filter(Boolean));
+    if(!(op&&op.pct)&&(lin.filter(l=>/\bkg\W*$/i.test(l.t)).length>=3||lin.some(l=>/[A-HJ-NPR-Z0-9]{17}/.test(l.t))))await columnas();
+    // masas de una placa que el buscador no vio (Volvo clara, 28 dic: los dos «9500» grabados casi sin contraste): van en columna, una
+    // debajo de otra y a la misma distancia, así que se lee el sitio donde tocaría la siguiente y los huecos del medio
+    async function columnas(){
+      const M4=/^(T\s?)?\d{4,5}(\s?(kg|T))?\W?$/i,ns=lin.filter(l=>M4.test(l.t)&&l.sc>0.6&&Math.abs(Math.sin(l.a))<0.35),cols=[];
+      for(const l of ns.sort((a,b)=>a.y-b.y)){const iz=q=>q.x-q.w/2;
+        const c=cols.find(c=>{const u=c[c.length-1];return Math.abs(l.h-u.h)<0.45*u.h&&(Math.abs(iz(l)-iz(u))<1.1*u.h||Math.abs(l.x-u.x)<0.8*u.h)&&l.y-u.y>0.6*u.h&&l.y-u.y<5*u.h});if(c)c.push(l);else cols.push([l])}
+      const paso=c=>{const ds=c.slice(1).map((l,k)=>l.y-c[k].y).sort((a,b)=>a-b);return ds[ds.length>>1]>1.6*ds[0]?ds[0]:ds[ds.length>>1]};
+      const ref=cols.filter(c=>c.length>=3).sort((a,b)=>b.length-a.length)[0];if(!ref)return; // la columna que mejor se ha visto da la distancia entre filas
+      const pr=paso(ref);
+      for(const c of cols){if(c.length<2||c.length>9)continue;
+        const p=c.length>2?paso(c):pr;if(Math.abs(p-pr)>0.3*pr)continue;
+        const lee=async(x,y,r)=>{if(y<0||y>img.height||lin.some(q=>Math.abs(q.x-x)<(q.w+r.w)*0.35&&Math.abs(q.y-y)<0.5*r.h))return null;
+          for(const k of [1.15,1.45]){let t=await texto(M,recorte(hi,{cx:x*f,cy:y*f,w:(r.w+r.h)*f,h:r.h*k*f,ang:r.ang||0}));
+            if(t.sc>=0.85&&/^\d{4,5}(\s?(kg|T))?$/i.test(t.t)&&/[05]\D*$/.test(t.t))return {t:t.t,h:r.h,w:r.w,x,y,sc:t.sc,a:r.a,ang:r.ang,col:1}}
+          return null};
+        for(const l of c)l.ang=Math.atan2(Math.sin(l.a),Math.cos(l.a));
+        const X=c.map(l=>l.x),n=c.length,dx=(X[n-1]-X[0])/Math.max(1,c[n-1].y-c[0].y); // la columna puede ir algo torcida
+        if(c.some(l=>Math.abs(l.ang)>0.5))continue;
+        const nuevas=[];
+        for(let k=1;k<n;k++){const a=c[k-1],b=c[k],m=Math.round((b.y-a.y)/p);if(m<2||m>3||Math.abs((b.y-a.y)/m-p)>0.25*p)continue;
+          for(let j=1;j<m;j++){const r=await lee(a.x+(b.x-a.x)*j/m,a.y+(b.y-a.y)*j/m,a);if(r)nuevas.push(r)}}
+        let u=c[n-1];for(let k=0;k<5;k++){const r=await lee(u.x+dx*p,u.y+p,u);if(!r)break;nuevas.push(r);u=r}
+        for(const r of nuevas){let i=lin.findIndex(q=>q.y>r.y+0.4*r.h||Math.abs(q.y-r.y)<=0.4*r.h&&q.x>r.x);lin.splice(i<0?lin.length:i,0,r)}}
+    }
     if(O.e){ // la E del círculo (12 nov): el detector casi nunca la ve; se busca junto a cada número que la lleva
       const sinEsp=t=>t.replace(/\s/g,''),ux=l=>Math.cos(l.a),uy=l=>Math.sin(l.a),dbg=O.dbg?(...a)=>console.log('DBG',...a):()=>{};
       // un trozo de la foto colocado respecto a la línea l: centro a «al» alturas a lo largo y «ab» hacia abajo, de w×h alturas
@@ -4548,7 +4668,7 @@ const LectorLocal=(()=>{
             if(Math.abs(al)<lw/2&&Math.abs(ab)<0.5)continue; // es el propio número
             for(const m of [1,1.25,0.85,1.5]){const e=await cuadro(l,al,ab,m*s,0.7);if(e)return e}}}
         return null};
-      const busca=async(l,suelto,hasta)=>{const lw=l.w/l.h,iz=3,W=lw+iz; // hasta: 1 = solo lo rápido (tira y encima), 2 = también a su izquierda, 3 = y la mirada de cerca
+      const busca=async(l,suelto,hasta)=>{dbg('busca',l.t,suelto,hasta);const lw=l.w/l.h,iz=3,W=lw+iz; // hasta: 1 = solo lo rápido (tira y encima), 2 = también a su izquierda, 3 = y la mirada de cerca
         // 1) la tira de su izquierda leída de una vez: si sale una «E», dice dónde está el círculo, y se lee él solo
         const r=await texto(M,trozo(l,-iz/2,0,W,1.6));let k=-1;for(let i=0;i<r.t.length;i++)if(r.t[i]==='E'&&r.px[i]<iz/W+0.02)k=i;
         dbg('tira',l.t,'→',r.t,r.sc.toFixed(2),k);
@@ -4559,6 +4679,11 @@ const LectorLocal=(()=>{
           if(q){const n=q.t.slice(1);if(S>0&&S<70&&String(S)!==n&&(String(S).startsWith(n)||!n.startsWith(String(S))&&q.sc<0.9&&r.sc>=0.9))q.t='E'+S;dbg(' cuadro',q.t,q.lado,q.sc.toFixed(2),'tira',S);return q}
           if(S>0&&S<70&&r.sc>=0.85){dbg(' de la tira',S);return {t:'E'+S,sc:r.sc,al:al0,ab:0,lado:1.5}}}
         // 2) encima del número (bandas, pilotos) y 3) pegado a su izquierda
+        // «e9» en un rectángulo, marcado en la goma (guardabarros, 28 dic): la «e» sale muchas veces «0»; vale si tres miradas dan la misma cifra y alguna ha visto la «e»
+        if(suelto&&/^\d{4,6}$/.test(sinEsp(l.t))){const voto={},vio={};for(const [ab,lado] of [[-1.05,1.2],[-1.15,1.2],[-1.15,0.9],[-1.25,1.2],[-1.35,1.2]]){
+            const t=await texto(M,trozo(l,0.02,ab,lado,lado),160),m=sinEsp(t.t).match(/^([e€0oO6])(\d{1,2})$/);dbg(' rect',ab,lado,t.t,t.sc.toFixed(2));
+            if(!m||t.sc<0.5||!(+m[2]>0&&+m[2]<70))continue;const n=+m[2];voto[n]=(voto[n]||0)+1;if(/[e€]/.test(m[1]))vio[n]=1;
+            if(voto[n]>=3&&vio[n])return {t:'E'+n,sc:t.sc,al:0,ab,lado}}}
         for(const [ab,lado] of [[-1.2,1.5],[-1.5,1.8]]){const e=await cuadro(l,0,ab,lado);if(e){dbg(' encima',e.t,ab,lado);return e}}
         if(hasta<2)return null; // lo que sigue tarda más: solo si en la foto aún no ha salido ninguna E
         for(const [d,lado] of [[0.9,1.8],[0.7,1.5],[0.3,1.1],[1.1,2.0]]){const e=await cuadro(l,-(lw/2+d),0,lado);if(e){dbg(' izquierda',e.t,d,lado);return e}}
@@ -4573,6 +4698,7 @@ const LectorLocal=(()=>{
         for(const l of [...lin]){const t=sinEsp(l.t);if(!/^\d{4,6}$/.test(t)||/^(19|20)\d\d$/.test(t)||n>=2)continue;n++;const e=await busca(l,true,2);if(e){pon(l,e);break}}}
       for(let k=lin.length-1;k>=0;k--)if(/^\(?E\)?$/.test(lin[k].t))lin.splice(k,1)} // una «E» sola no dice nada
     if(aviso)aviso('Leyendo la foto…',1);
+    lin.img=hi;lin.f=f; // la foto ya derecha, para enseñar el trozo de donde sale cada dato
     lin.giro=(giro+360)%360; // 18 nov (pesaje): cuánto se giró la foto (a la derecha) para leerla; x, y y «a» van en la foto girada
     return lin;
   }
@@ -4613,6 +4739,11 @@ const FotoPunto=(()=>{
 /* lector de Google */
 .fotop .iak{display:grid;gap:8px}.fotop .iak p{margin:0;font-size:13px;color:var(--muted);line-height:1.4}.fotop .iak a{color:var(--accent)}
 .fotop .iak input.fv{font-size:15px!important;font-weight:500;font-family:inherit}.fotop .iae{color:var(--bad,#c81e1e);font-weight:600}.fotop .dud{font-size:12px;color:var(--muted);margin-top:4px}.fotop .ia{color:var(--accent);font-weight:700}
+.fotop .frec{display:block;max-width:100%;max-height:52px;width:auto;height:auto;margin-top:5px;border-radius:6px;border:1px solid var(--line);background:#fff}
+.fotop .fxr .frec{margin-left:32px;max-width:calc(100% - 32px)}
+/* las masas, con su trozo al lado y no debajo, para que el panel no se haga largo */
+.fotop .fxr .fxl{display:flex;gap:8px;align-items:center;margin-left:32px}.fotop .fxr .fxl input.fv{margin:0;width:auto!important;flex:1 1 0;min-width:0}.fotop .fxr .fxl .frec{margin:0;max-width:45%;max-height:44px}
+.fotop .fnoe{display:block;margin-top:4px;color:var(--warn);font-weight:700}
 .fotop .fextra{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}
 .fotop .fxr{display:grid;gap:4px}
 .fotop .fxr label{margin:0;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink);font-weight:600;display:flex;gap:8px;align-items:center}
@@ -4684,14 +4815,31 @@ const FotoPunto=(()=>{
     return 'texto';
   }
   // ---------- lectura ----------
-  async function leerFoto(blob,aviso){
-    const c0=await fotoCanvas(blob),k=Math.min(1,2200/Math.max(c0.width,c0.height));
+  // la foto con más contraste (28 dic): cada punto comparado con lo que tiene alrededor. Saca las letras en relieve de los pilotos, las
+  // placas a oscuras y las grabadas que no destacan del fondo
+  function realza(c){
+    const w=c.width,h=c.height,lienzo=(s,a,b)=>{const o=document.createElement('canvas');o.width=a;o.height=b;const x=o.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(s,0,0,a,b);return o};
+    const o=lienzo(c,w,h),x=o.getContext('2d'),im=x.getImageData(0,0,w,h),d=im.data,m=lienzo(lienzo(c,Math.max(1,w>>5),Math.max(1,h>>5)),w,h).getContext('2d').getImageData(0,0,w,h).data;
+    for(let i=0;i<d.length;i+=4){const g=(d[i]*77+d[i+1]*150+d[i+2]*29)>>8,f=(m[i]*77+m[i+1]*150+m[i+2]*29)>>8,v=128+(g-f)*2.5;d[i]=d[i+1]=d[i+2]=v<0?0:v>255?255:v}
+    x.putImageData(im,0,0);return o}
+  // lee la foto para una casilla de esa clase; si no sale su dato (o es una placa a la que le falta algo), la lee otra vez con más
+  // contraste y se queda con la lectura que más saque
+  async function leerPara(blob,cl,aviso){
+    const a=await leerFoto(blob,aviso);if(!a.img)return a; // sin el lector moderno, una vez
+    const pl=placaLocal(a),placa=pl||/^(vin|ultfase)$/.test(cl)||a.filter(l=>/\bkg\b/i.test(l.t)).length>=3;
+    const vale=l=>{const p=placa&&placaLocal(l);return (proponer(cl,l).replace(/^E\?.*/,'')?4:0)+(p?(p.bastidor?2:0)+(p.contrasena?1:0)+(p.mma?1:0)+Math.min(4,p.ejes.filter(Boolean).length)*0.5:0)};
+    const maq=a.some(l=>PLACA_MAQ.test(l.t)),masas=a.filter(l=>/\bkg\W*$/i.test(l.t)).length>=3;
+    if(vale(a)>=4&&(!placa||maq||pl&&pl.bastidor&&(!masas||pl.mma)))return a;
+    const b=await leerFoto(blob,(t,p)=>aviso&&aviso('Leyendo otra vez con más contraste…',p),realza);
+    if(vale(b)>vale(a))return b;if(vale(b)===vale(a)&&vale(a)===0&&b.map(l=>l.t).join('').length>a.map(l=>l.t).join('').length)return b;return a}
+  async function leerFoto(blob,aviso,arregla){
+    let c0=await fotoCanvas(blob);if(arregla)c0=arregla(c0);const k=Math.min(1,2200/Math.max(c0.width,c0.height));
     let c=c0;if(k<1){c=document.createElement('canvas');c.width=Math.round(c0.width*k);c.height=Math.round(c0.height*k);c.getContext('2d').drawImage(c0,0,0,c.width,c.height)}
     // lector moderno (PaddleOCR, 17 oct): lee mucho mejor que tesseract; si no se puede cargar (primera vez sin internet), el de antes
     if(typeof LectorLocal!=='undefined'&&!window.__SIN_PADDLE)try{
       const k2=Math.min(1,2048/Math.max(c.width,c.height));let c2=c;
       if(k2<1){c2=document.createElement('canvas');c2.width=Math.round(c.width*k2);c2.height=Math.round(c.height*k2);c2.getContext('2d').drawImage(c,0,0,c2.width,c2.height)}
-      return (await LectorLocal.leer(c2,aviso,c0)).map(l=>({...l,t:norm(l.t)})); // c0: la foto con más puntos, para leer cada texto con más detalle
+      const r=await LectorLocal.leer(c2,aviso,c0),L=r.map(l=>({...l,t:norm(l.t)}));L.img=r.img;L.f=r.f;return L; // c0: la foto con más puntos, para leer cada texto con más detalle
     }catch(e){console.warn('lector moderno',e)}
     const p=FotoPrep.plano(c);
     OCR_AVISO=m=>{if(m.status==='recognizing text')aviso('Leyendo la foto…',m.progress);else if(/load|initializ/i.test(m.status||''))aviso('Preparando el lector (la primera vez se descarga, unos segundos)…',0.05)};
@@ -4866,7 +5014,7 @@ Devuelve solo JSON: {"valores":["uno por casilla, en el mismo orden"],"textos":[
   // «e1*2018/858*00045» de las placas (la homologación del vehículo); la «e» a veces no sale: «1*2007/46*1060»
   // 23 nov (placas de Volvo de Daniel): también la homologación nacional de serie corta, «e9*NKS*11364» (y «KS»); la «e» a veces no sale: «9*NKS*11364»
   const WVTA=/(?:^|[^0-9A-Za-z])\(?[eE]?\s?(\d{1,2})\s?\*\s?(20\d\d\s?\/\s?\d{1,4}|N?KS(?:\s?\d{2}\s?\/\s?\d{1,4})?)\s?\*\s?(\d{3,6})(?!\d)/;
-  const wvta=t=>{const m=limpia(t).match(WVTA);return m?`E${m[1]}*${m[2].replace(/\s/g,'')}*${m[3]}`:''};
+  const wvta=t=>{const m=limpia(t).match(WVTA);return m&&!/^(2016\/1628|2005\/55|2005\/78)$/.test(m[2].replace(/\s/g,''))?`E${m[1]}*${m[2].replace(/\s/g,'')}*${m[3]}`:''};
   // «58 R-0312092», «73R-011025*3», «104 R-000001», «58R - 03/03 2225»… con su E delante si va en la misma línea («E11)73R-011025:3»)
   const HOM=/(?:\(?\b[Ee]\s?(\d{1,2}|m)\s?\)?\s?|(?:^|[^0-9A-Za-z]))([0-9OIlT]{2,3})\s?R\s?[-=:.]?\s?(\d{2}\/\d{2}\s?\d{4}|\d{2}\s\d{4,6}(?!\d)|[0-9O]{5,8})(?:\s?[*:]\s?(\d)(?!\d))?/;
   const E_SUELTA=/(?:^|[^A-Za-zÀ-ÿ0-9(])\(?[eE]\s?(\d{1,2})\b\)?/; // una E con su número; no la «e» final de una palabra («Straße 24»)
@@ -4878,7 +5026,7 @@ Devuelve solo JSON: {"valores":["uno por casilla, en el mismo orden"],"textos":[
     const cuenta={};for(const l of lin){if(wvta(l.t))continue;const e=eDe(l.t)||((limpia(l.t).match(E_SUELTA)||[])[1]);if(e)cuenta[e]=(cuenta[e]||0)+1}
     const comun=Object.keys(cuenta).sort((a,b)=>cuenta[b]-cuenta[a])[0]||'';
     for(const l of lin){const m=limpia(l.t).match(HOM);if(!m)continue;
-      const reg=m[2].replace(/O/g,'0').replace(/[Il]/g,'1').replace(/T/g,'7'),num=m[3].replace(/O/g,'0');if(!/^\d+$/.test(reg)||+reg<1)continue;
+      const reg=m[2].replace(/O/g,'0').replace(/[Il]/g,'1').replace(/T/g,'7'),num=m[3].replace(/O/g,'0');if(!/^\d+$/.test(reg)||+reg<1||/^(49|96|120)$/.test(reg))continue; // 49R, 96R y 120R son del motor
       let e=m[1]?(m[1]==='m'?'11':m[1]):'';
       if(!e&&conSitio(l)){ // su E: el círculo de su izquierda (a su altura), el de encima o el de su derecha; el más cercano
         let mejor=null;const lw=(l.w||0)/l.h;
@@ -4891,16 +5039,21 @@ Devuelve solo JSON: {"valores":["uno por casilla, en el mismo orden"],"textos":[
       if(!e||e!==comun&&comun.startsWith(e)&&cuenta[comun]>=2)e=comun; // «E1» entre varias «E11»: se le escapó una cifra
       out.push({v:(e?`E${e} `:'')+reg+'R-'+num+(m[4]?'*'+m[4]:''),l})}
     return out}
+  const PLACA_MAQ=/product\s*identification|identification\s*number|operating|excavator|loader|machine\s*type|\bPIN\b|forklift|telehandler/i;
   function contrasena(lin,regla){
     for(const {t} of lin){const w=wvta(t);if(w)return w} // la del vehículo, si es la placa
     if(regla){const hs=homologs(lin);if(hs.length)return hs[0].v} // casillas de contraseña de una pieza: la suya con su E
-    for(const l of lin){const t=limpia(l.t),m=t.match(CONTR);if(m&&/\d{3}/.test(m[3]))return ('E'+m[1]+(m[2].includes('*')?'*':' ')+m[3]).replace(/\s+/g,' ').trim().toUpperCase()}
+    for(const l of lin){const t=limpia(l.t),m=t.match(CONTR);if(m&&/\d{3}/.test(m[3])&&!/^2016\/1628/.test(m[3]))return ('E'+m[1]+(m[2].includes('*')?'*':' ')+m[3]).replace(/\s+/g,' ').trim().toUpperCase()}
     for(const {t} of lin){const m=t.match(/\b[eE](\d{6,8})\b/);if(m){const d=m[1],k=d.length-2>=5?2:1;return `E${d.slice(0,k)} ${d.slice(k)}`}} // pegada: «E2019009» = E20 19009
     // el número que va detrás de la E (en las luces: «E8 11789», no el «00 02» que va delante); el de otro reglamento («10R-05 4372») no es el de la luz
+    // la placa de una máquina (28 dic: «MODEL E60», «MASS (kg) 5449») no lleva contraseñas: su «E60» es el modelo
+    if(lin.some(l=>PLACA_MAQ.test(l.t)))return '';
     const all=lin.map(l=>limpia(l.t)).filter(t=>!HOM.test(t)).join(' '),e=all.match(E_SUELTA);
     const n=e&&(all.slice(e.index+e[0].length).match(/\b\d{4,6}\b/)||all.match(/\b\d{4,6}\b/));
     if(e&&n)return `E${e[1]} ${n[0]}`;
-    if(!regla){const hs=homologs(lin);if(hs.length)return hs[0].v}
+    if(!regla){const hs=homologs(lin);if(hs.length)return hs[0].v
+      // luz de matrícula en relieve («L (E9) 00 4127», 28 dic): el círculo sale como una «O» y no se lee su número: se propone lo demás y se avisa
+      for(const l of lin){const m=limpia(l.t).match(/^\W*[A-Z]{1,2}\s?[O0C(]\s?(00)\s?(\d{4})\W*$/);if(m)return 'E? '+m[1]+' '+m[2]}}
     for(const {t} of lin){const m=t.match(/\b(\d{1,3}R)\s*[-·.]?\s*(\d{5,6})\b/);if(m)return m[1]+'-'+m[2]} // sin la E: «104R-000001»
     return '';
   }
@@ -4910,22 +5063,39 @@ Devuelve solo JSON: {"valores":["uno por casilla, en el mismo orden"],"textos":[
   const VIN17=/[A-HJ-NPR-Z0-9]{17,}/;
   function bastidorDe(lin){
     // 1.ª vuelta tal cual; 2.ª, cambiando lo que un bastidor nunca lleva (I, O, Q) por la cifra que se le parece
-    for(const arregla of [x=>x,x=>x.replace(/[OQ]/g,'0').replace(/I/g,'1')])for(const {t} of lin){const s=arregla(t.replace(/[^A-Za-z0-9]/g,'').toUpperCase()),m=s.match(VIN17);if(!m)continue;
+    for(const arregla of [x=>x,x=>x.replace(/[OQ]/g,'0').replace(/I/g,'1')])for(const {t} of lin){if(arregla('I')==='1'&&/[a-z].*[a-z]/.test(t))continue; // una frase («396(Power)ISO14396») no es un bastidor
+      const s=arregla(t.replace(/[^A-Za-z0-9]/g,'').toUpperCase()),m=s.match(VIN17);if(!m)continue;
       // si se pegó algo del borde (19 letras), el trozo de 17 que acaba en más cifras (el nº de serie del final son cifras)
       let best='',bn=-1;for(let k=0;k+17<=m[0].length;k++){const w=m[0].slice(k,k+17),d=w.match(/\d*$/)[0].length;if(d>bn){bn=d;best=w}}
       if(bn>=4)return best} // un bastidor acaba en 4 cifras como poco (si no, es texto: «GELASTDERACHSGRUP»)
+    // partido en dos líneas (luna de una furgoneta, 28 dic: «VF3YBF6F7» y debajo «SMB95885»): dos códigos de letra parecida, uno
+    // debajo del otro o seguidos, que juntos hacen 17
+    const cod=lin.map(l=>({l,s:l.t.replace(/[\s*><.\-☆★]/g,'').toUpperCase()})).filter(x=>/^[A-HJ-NPR-Z0-9]{3,14}$/.test(x.s));
+    for(const a of cod)for(const b of cod){if(a===b||a.s.length+b.s.length!==17)continue;const w=a.s+b.s;
+      if(!/\d{4}$/.test(w)||!(WMI[w.slice(0,3)]||/\d/.test(a.s)&&/[A-Z]/.test(a.s)))continue;
+      if(!conSitio(a.l)||!conSitio(b.l)){if(lin.indexOf(b.l)===lin.indexOf(a.l)+1)return w;continue}
+      const r=rel(a.l,b.l),k=b.l.h/a.l.h;if(k<0.6||k>1.6)continue;
+      if(r.ab>0.5&&r.ab<2.2&&Math.abs(r.al)<(a.l.w||0)/a.l.h/2||Math.abs(r.ab)<0.5&&r.al>0&&r.al<((a.l.w||0)+(b.l.w||0))/a.l.h/2+2)return w}
     return ''}
+  const NO_MOD=/^\W*(ISO|EN|DIN|IP|ECE|NO|YEAR)\s?\d|[A-HJ-NPR-Z0-9]{17}|^(19|20)\d\d$/i; // una norma, el bastidor o un año no son el modelo
   const VALOR=t=>/^[A-Z0-9][A-Z0-9\-\/]{5,}$/i.test(t)&&/\d{4}/.test(t);
   // marca del vehículo (Daniel, 13 nov: en la placa de un Scania salía «(ES)», la cabecera de la columna de España, porque el
   // logotipo no se lee): primero una marca conocida escrita en la foto; si no, la del bastidor (sus 3 primeras letras, el WMI)
   const MARCAS=[[/\bSCANIA\b/i,'SCANIA'],[/\bVOLVO\b/i,'VOLVO'],[/\bMERCEDES(?:[-\s]?BENZ)?\b/i,'MERCEDES-BENZ'],[/\bRENAULT\b/i,'RENAULT'],
     [/\bIVECO\b/i,'IVECO'],[/\bDAF\b/,'DAF'],[/\bMAN\b/,'MAN'],[/\bMITSUBISHI\b/i,'MITSUBISHI'],[/\bFUSO\b/i,'FUSO'],[/\bISUZU\b/i,'ISUZU'],
     [/\bNISSAN\b/i,'NISSAN'],[/\bTOYOTA\b/i,'TOYOTA'],[/\bFORD\b/i,'FORD'],[/\bVOLKSWAGEN\b/i,'VOLKSWAGEN']];
-  const WMI={YS2:'SCANIA',VLU:'SCANIA',YV2:'VOLVO',WMA:'MAN',WDB:'MERCEDES-BENZ',WDF:'MERCEDES-BENZ',W1T:'MERCEDES-BENZ',W1V:'MERCEDES-BENZ',
+  // máquinas y remolques (28 dic, placas de los pesajes): su nombre va muchas veces pegado al «CE» («CEDEVELON UK»)
+  const MARCAS_MAQ=[['BOBCAT'],['DEVELON'],['DOOSAN'],['SANY'],['KOMATSU'],['CATERPILLAR'],['MANITOU'],['HITACHI'],['LIEBHERR'],['TAKEUCHI'],['KUBOTA'],
+    ['YANMAR'],['HYUNDAI'],['MERLO'],['MAGNI'],['HAULOTTE'],['DIECI'],['JCB',1],['JLG',1],['CASE',1],['GENIE',1],['NEW HOLLAND'],['WACKER NEUSON'],
+    ['LECITRAILER'],['SCHMITZ CARGOBULL'],['KRONE',1],['SCHWARZM\u00dcLLER'],['KÄSSBOHRER'],['PEUGEOT'],['CITROËN'],['CITROEN'],['OPEL',1],['FIAT',1],['MAXUS',1]];
+  const WMI={VF3:'PEUGEOT',VF7:'CITROËN',VV1:'LECITRAILER',DHK:'DEVELON',DWG:'DEVELON',JAA:'ISUZU',ZFA:'FIAT',WDD:'MERCEDES-BENZ',NM0:'FORD',YS2:'SCANIA',VLU:'SCANIA',YV2:'VOLVO',WMA:'MAN',WDB:'MERCEDES-BENZ',WDF:'MERCEDES-BENZ',W1T:'MERCEDES-BENZ',W1V:'MERCEDES-BENZ',
     XLR:'DAF',ZCF:'IVECO',VF6:'RENAULT',VF1:'RENAULT',TYB:'MITSUBISHI',JAL:'ISUZU',VWA:'NISSAN',WF0:'FORD',WV1:'VOLKSWAGEN',WV2:'VOLKSWAGEN'};
   function marcaVeh(lin){
     for(const [re,n] of MARCAS)if(lin.some(l=>re.test(l.t)))return n;
-    const b=bastidorDe(lin);return b&&WMI[b.slice(0,3)]||''}
+    const b=bastidorDe(lin);if(b&&WMI[b.slice(0,3)])return WMI[b.slice(0,3)];
+    // el nombre que salga en la letra más grande (en la placa de Develon también pone «HD Hyundai Infracore», en pequeño)
+    const c=[];for(const l of lin)for(const [n,suelta] of MARCAS_MAQ){const t=l.t.toUpperCase();if(suelta?new RegExp('(^|[^A-Z])'+n+'([^A-Z]|$)').test(t):t.includes(n))c.push({n,h:l.h||0})}
+    return c.length?c.sort((a,b)=>b.h-a.h)[0].n:''}
   // contraseña de las bandas reflectantes como la quiere Daniel (23 nov): «E4 104R-000001» (la E del país delante; si no se lee, E4)
   function bandaE(v){v=norm(v);const m=v.match(/^(?:[Ee]\s?(\d{1,2})\W{0,3})?104\s?R\s?-?\s?(\S+)/i);return m?'E'+(m[1]||'4')+' 104R-'+m[2]:v}
   function proponer(cl,lin){
@@ -4947,13 +5117,20 @@ Devuelve solo JSON: {"valores":["uno por casilla, en el mismo orden"],"textos":[
         if(logo){const c=lin.filter(l=>l!==logo&&conSitio(l)&&/\d/.test(l.t)).map(l=>({l,...rel(logo,l)}))
           .filter(x=>x.ab>0.4&&x.ab<3.5&&Math.abs((x.al-(x.l.w||0)/logo.h/2)+(logo.w||0)/logo.h/2)<0.5*(logo.w||0)/logo.h).sort((a,b)=>a.ab-b.ab)[0];
           if(c)return norm(c.l.t).toUpperCase()}
+        // placa con etiqueta: «Model Name», «MODEL», «COMPACT EXCAVATOR MODEL»: el dato a su derecha o debajo (Develon, Sany, Bobcat)
+        for(const l of lin)if(/\bmodell?o?\b(\s*name)?\W*$/i.test(l.t)&&l.t.length<32&&!/type|eng/i.test(l.t)){
+          const j=junto(lin,l,t=>/\d/.test(t)&&/[A-Z]/i.test(t)&&t.length<=20&&!NO_MOD.test(t));if(j)return norm(j).toUpperCase()}
         for(const {t} of lin){m=t.match(/\b(P[A-Z]{1,2}|EPSILON|EPS|TZ|M)\s?\d[\d.,]*.*$/);if(m)return norm(m[0]).toUpperCase()}
         return vecino(lin,/^(type|typ|tipo|modell?|model)\b\W*$/i,t=>/\d/.test(t)&&/[A-Z]{2}/i.test(t)&&t.length>=5)
-          ||((lin.find(l=>/^[A-Z]{1,4}\s?\d{3,6}[A-Z0-9\- ]*$/i.test(l.t.trim()))||{}).t||'').trim().toUpperCase()} // placas Palfinger: «BS1242A-1» en la 1.ª línea
-      case 'serie':{for(const {t} of lin){m=t.match(/(?:seri\w*|serial|fabr\w*|n[ºo°.]{1,2}|nr\.?|no\.)\s*[:.]?\s*([A-Z0-9][A-Z0-9\-\/]{4,})/i);if(m&&/\d{4}/.test(m[1]))return m[1].toUpperCase()}
+          ||((lin.find(l=>/^[A-Z]{1,4}\s?\d{3,6}[A-Z0-9\- ]*$/i.test(l.t.trim())&&!NO_MOD.test(l.t))||{}).t||'').trim().toUpperCase()} // placas Palfinger: «BS1242A-1» en la 1.ª línea
+      case 'serie':{
+        // placa de máquina: su número va entre asteriscos o flechas («*B4HV12039*», «>DWGCWLEDCT1010960<») o es el bastidor de 17
+        if(lin.some(l=>PLACA_MAQ.test(l.t))){for(const {t} of lin){m=limpia(t).replace(/\s/g,'').match(/^[*><]([A-Z0-9]{8,17})[*><]?$/i);if(m&&/\d{4}/.test(m[1]))return m[1].toUpperCase()}}
+        for(const {t} of lin){m=t.match(/(?:seri\w*|serial|fabr\w*|n[ºo°.]{1,2}|nr\.?|no\.)\s*[:.]?\s*([A-Z0-9][A-Z0-9\-\/]{4,})/i);if(m&&/\d{4}/.test(m[1]))return m[1].toUpperCase()}
         const v=vecino(lin,/^(seri\w*|serial\s*no\.?|serien-?nr\.?|n[ºo°]\s*(de\s*)?serie|fabr\w*\s*n[ºo°.]*)\W*$/i,VALOR);if(v)return v;
         // la etiqueta lleva más texto («Serial Nr./Número de serie») y el número va en otra línea: el de su derecha o el de debajo
         for(const l of lin)if(/\b(serial|serie|serien)\b/i.test(l.t)&&!/\d{4}/.test(l.t)){const j=junto(lin,l,VALOR);if(j)return j.toUpperCase()}
+        if(lin.some(l=>PLACA_MAQ.test(l.t))){const b=bastidorDe(lin);if(b)return b}
         const ns=(una.match(/\b\d{6,12}\b/g)||[]).sort((a,b)=>b.length-a.length);return ns[0]||''}
       case 'D':m=una.match(/\bD\s*[=:]?\s*(\d+(?:[.,]\d+)?)\s*kN/i);if(m)return m[1].replace('.',',');
         { // sin la «D» (una letra suelta no se lee): en la placa del enganche el primer valor en kN es D
@@ -4972,27 +5149,33 @@ Devuelve solo JSON: {"valores":["uno por casilla, en el mismo orden"],"textos":[
   }
   // placa del fabricante leída en el móvil (sin Google): bastidor, contraseña y masas → lo mismo que «placa» de Google
   function etiqueta(t){const s=t.replace(/\s+/g,'');let m;
-    if(/zug|combina/i.test(s))return 'mmtc';if(/achsgruppe|axlegroup|grupo/i.test(s))return 'grupo';
-    if(m=s.match(/(?:achse|ax[il]e|eje),?(\d)/i))return 'eje'+m[1];if(/gesamtgewicht|totalweight|m\.?m\.?a|^total\W*$/i.test(s))return 'mma';return ''}
+    if(/zug|combina|^G[CT]W\b|^GCWR|^MMTC|^MMC\b/i.test(s))return 'mmtc';if(/^GVW/i.test(s))return 'mma';if(/achsgruppe|axlegroup|grupo/i.test(s))return 'grupo';
+    if(m=s.match(/(?:achse|ax[il]e|eje),?(\d)/i))return 'eje'+m[1];if(/gesamtgewicht|totalweight|m\.?m\.?a|^total\W*$/i.test(s))return 'mma';if(/^(ax[il]e|achse|eje)\W*$/i.test(s))return 'eje';return ''}
   function placaLocal(lin){
     let L=lin.map(l=>({...l,t:limpia(l.t)}));const bastidor=bastidorDe(lin);
     // placa fotografiada del revés (Volvo del 23 nov): el lector lee bien cada texto, pero las filas salen de abajo arriba y las masas
     // se cogían al revés (MMA 10000). Si la mayoría de los textos va girada media vuelta, se da la vuelta a los sitios y al orden
     {let sx=0,sy=0;for(const l of L)if(l.a!=null&&l.x!=null){sx+=Math.cos(l.a)*(l.w||1);sy+=Math.sin(l.a)*(l.w||1)}
       if(sx<0&&Math.abs(sy)<-sx){L=L.map(l=>l.x==null?l:{...l,x:-l.x,y:-l.y}).reverse()}}
+    // foto algo inclinada: los sitios se ponen derechos con la inclinación de la mayoría (si no, al «GCW» le toca la fila de al lado)
+    {const an=L.filter(l=>l.a!=null&&l.x!=null&&(l.w||0)>3*l.h).map(l=>Math.atan2(Math.sin(l.a),Math.cos(l.a))).map(a=>Math.abs(a)>Math.PI/2?a-Math.sign(a)*Math.PI:a).filter(a=>Math.abs(a)<0.5).sort((a,b)=>a-b);
+      const g=an.length>=4?an[an.length>>1]:0;if(Math.abs(g)>0.01)L=L.map(l=>l.x==null?l:{...l,x:l.x*Math.cos(g)+l.y*Math.sin(g),y:-l.x*Math.sin(g)+l.y*Math.cos(g)})}
     const pl={bastidor,marca:marcaVeh(lin),contrasena:'',mma:'',mmtc:'',ejes:[]};
     for(const l of L){const w=wvta(l.t);if(w){pl.contrasena=w;break}}
     // lo que está a la misma altura que l: su etiqueta a la izquierda, su «kg» a la derecha (lo más cercano primero)
     const fila=(l,ok)=>l.y==null?[]:L.filter(e=>e!==l&&ok(e)&&Math.abs(e.y-l.y)<1.2*Math.max(l.h,e.h)).sort((a,b)=>Math.abs(a.y-l.y)-Math.abs(b.y-l.y));
     const suEtiqueta=l=>fila(l,e=>e.x<l.x&&etiqueta(e.t))[0];
     // 1) las masas que hay, cada una con su sitio: «6000 kg», «T 20000», «37000» con su «kg» al lado o debajo, o el número solo en la fila de una etiqueta
-    const ms=[];let n=0;
+    const ms=[],con=[];let n=0;
     for(let k=0;k<L.length;k++){const l=L[k],s=l.t.replace(/\s+/g,'');let m;
-      if(m=s.match(/^(\d)-(\d{3,6})(?:kg)?\W*$/i)){pl.ejes[+m[1]-1]=m[2];n++;continue} // «1-2300 kg»: el eje lo dice ella
+      if(m=s.match(/^(\d)-(\d{3,6})(?:kg)?\W*$/i)){if(m[1]>0){if(!pl.ejes[+m[1]-1])pl.ejes[+m[1]-1]=m[2];con.push(l)}n++;continue} // «1-2300 kg»: el eje lo dice ella
       m=s.match(/^(T\d?)?(\d{3,6})kg\W*$/i)||(/^(T\d?)?\d{4,6}$/i.test(s)&&(/^\W*kg\W*$/i.test((L[k+1]||{t:''}).t.trim())
         ||fila(l,e=>e.x>l.x&&/^\W*kg\W*$/i.test(e.t.trim())).length||suEtiqueta(l)||/^T/i.test(s))?s.match(/^(T\d?)?(\d{4,6})$/i):null);
-      if(m)ms.push({l,v:m[2],t:!!m[1],k})}
+      if(m&&!/^(\d)\1{3,}$|^1?2345$/.test(m[2]))ms.push({l,v:m[2].replace(/^(\d\d000)1$/,'$1'),t:!!m[1],k})} // «22222» son rayas; «400001», el borde de la casilla
     n+=ms.length;
+    // remolques (Lecitrailer, 28 dic): «15.000» sin kg ni etiqueta, encima de «0-1000», «1-7000», «2-7000» y en su columna
+    if(con.length&&!ms.length&&con[0].x!=null){const e1=con.reduce((a,b)=>b.x<a.x-a.w/2?b:a),f=L.filter(l=>l.x!=null&&l.y<e1.y&&Math.abs(l.x-e1.x)<Math.max(e1.w,l.w||0)*0.6&&/^\d{1,3}[.,\s]?\d{3}$/.test(l.t.replace(/\s*kg\W*$/i,'').trim())&&!/^0/.test(l.t)).sort((a,b)=>a.y-b.y);
+      if(f[0])pl.mma=f[0].t.replace(/\D/g,'');if(f[1])pl.mmtc=f[1].t.replace(/\D/g,'')}
     if(ms.some(x=>x.l.y==null)){ // sin sitio (texto de otro lector): por orden, como antes
       const sueltas=[];let et='';for(let k=0;k<L.length;k++){const x=ms.find(q=>q.k===k);
         if(x){const ej=/^eje\d$/.test(et)&&+et.slice(3)-1;if(ej!==false&&!pl.ejes[ej])pl.ejes[ej]=x.v;else if((et==='mma'||et==='mmtc')&&!pl[et])pl[et]=x.v;else if(et!=='grupo'&&!x.t)sueltas.push(x.v);et='';continue}
@@ -5005,8 +5188,11 @@ Devuelve solo JSON: {"valores":["uno por casilla, en el mismo orden"],"textos":[
       const filas=[];for(const x of [...ms].sort((a,b)=>a.l.y-b.l.y)){
         const f=filas.find(f=>f.every(q=>Math.abs(q.l.y-x.l.y)<0.6*Math.max(q.l.h,x.l.h)&&Math.abs(q.l.x-x.l.x)>0.5*Math.min(q.l.w||q.l.h,x.l.w||x.l.h)));
         if(f)f.push(x);else filas.push([x])}
+      // si de una fila solo se ha leído la columna de la derecha (28 dic, Volvo clara), esa masa no vale para la de la izquierda: se deja en blanco
+      const dos=filas.filter(f=>f.length>1).map(f=>Math.min(...f.map(q=>q.l.x))),xi=dos.length?dos.sort((a,b)=>a-b)[dos.length>>1]:null,xd=dos.length?Math.min(...filas.filter(f=>f.length>1).map(f=>Math.max(...f.map(q=>q.l.x)))):null;
       const R=filas.map(f=>{const d=f.sort((a,b)=>a.l.x-b.l.x)[0],e=f.map(q=>suEtiqueta(q.l)).find(Boolean);
-        return {v:d.v,y:d.l.y,h:d.l.h,et:e?etiqueta(e.t):'',t:d.t||f.some(q=>fila(q.l,e=>e.x<q.l.x&&/^T\d$/i.test(e.t.trim())).length>0)}});
+        return {v:xi!==null&&f.length===1&&Math.abs(d.l.x-xd)<Math.abs(d.l.x-xi)?'':d.v,y:d.l.y,h:d.l.h,et:e?etiqueta(e.t):'',t:d.t||f.some(q=>fila(q.l,e=>e.x<q.l.x&&/^T\d$/i.test(e.t.trim())).length>0)}});
+      {let k=0;for(const r of R)if(r.et==='eje')r.et='eje'+(++k)} // «AXLE» sin su número: por orden
       if(R.some(r=>r.et)){ // placa con etiquetas (Mercedes, Scania): cada masa va a lo que dice la de su fila; las que no la tienen, a los huecos
         const sueltas=[];for(const r of R){const ej=/^eje\d$/.test(r.et)&&+r.et.slice(3)-1;
           if(ej!==false&&!pl.ejes[ej])pl.ejes[ej]=r.v;else if((r.et==='mma'||r.et==='mmtc')&&!pl[r.et])pl[r.et]=r.v;else if(!r.et&&!r.t)sueltas.push(r.v)}
@@ -5017,13 +5203,40 @@ Devuelve solo JSON: {"valores":["uno por casilla, en el mismo orden"],"textos":[
         const paso=R.length>2?R.slice(1).map((x,k)=>x.y-R[k].y).sort((a,b)=>a-b)[Math.floor((R.length-1)/2)]:0; // lo que hay de una fila a la siguiente
         let k=0;if(R[k]&&!R[k].t)pl.mma=R[k++].v;
         if(k&&R[k]&&!R[k].t&&+R[k].v>=+pl.mma)pl.mmtc=R[k++].v; // el conjunto nunca es menos que el total: si lo es, esa fila ya es el 1.er eje
-        if(k&&!pl.ejes.length)for(;k<R.length;k++){const x=R[k];if(x.t||+x.v>16000||(paso&&x.y-R[k-1].y>1.6*paso))break;pl.ejes.push(x.v)}}}
+        if(k&&!pl.ejes.length)for(;k<R.length;k++){const x=R[k];if(x.t||+x.v>16000||(pl.ejes.length&&paso&&x.y-R[k-1].y>1.6*paso))break;pl.ejes.push(x.v)}}}
     pl.ejes=[...pl.ejes].map(v=>v||'');
+    if(pl.mma&&pl.mmtc&&+pl.mmtc<+pl.mma||pl.mmtc&&!pl.mma&&+pl.mmtc<Math.max(0,...pl.ejes))pl.mmtc=''; // el conjunto nunca es menos: mal leído, en blanco
     // sin bastidor solo cuenta como placa si lleva la contraseña del vehículo o tres masas (una etiqueta con un «1000 kg» no lo es)
     if(!bastidor&&!pl.contrasena&&n<3)return null;
     return pl.bastidor||pl.mma||pl.mmtc||pl.ejes.length||pl.contrasena?pl:null;
   }
 
+  // ---- de dónde sale cada dato (28 dic): el trozo de la foto, enderezado, para comprobarlo de un vistazo ----
+  const pelado=t=>limpia(t).toUpperCase().replace(/[^A-Z0-9]/g,'');
+  // la línea (o las dos) de la foto donde está ese valor. usadas: las que ya son de otro dato (en una placa, «8000» del eje 1 y del eje 2)
+  function origen(v,lin,usadas){
+    const p=pelado(v);if(!p)return null;
+    if(/^\d+$/.test(p)){ // masas y números: la cifra entera (8000 no es 18000), la columna de la izquierda y de arriba abajo
+      const re=new RegExp('(?:^|\\D)'+p+'(?:\\D|$)'),n=lin.filter(l=>conSitio(l)&&re.test(l.t.replace(/(\d)[ .,](?=\d{3}(?!\d))/g,'$1')));if(!n.length)return null;
+      const g=n[0].a||0,ab=l=>-l.x*Math.sin(g)+l.y*Math.cos(g),al=l=>l.x*Math.cos(g)+l.y*Math.sin(g),q=n.sort((a,b)=>Math.abs(ab(a)-ab(b))<a.h*.6?al(a)-al(b):ab(a)-ab(b)).filter((l,k,t)=>!k||Math.abs(ab(l)-ab(t[k-1]))>=l.h*.6);
+      const l=usadas&&q.find(l=>!usadas.has(l))||q[0];if(usadas)usadas.add(l);return [l]}
+    const c=lin.filter(conSitio).map(l=>({l,s:pelado(l.t)})).filter(x=>x.s);
+    const pr=a=>a.sort((x,y)=>x.s.length-y.s.length)[0];
+    let x=pr(c.filter(x=>x.s===p))||(p.length>=4&&pr(c.filter(x=>x.s.includes(p))));if(x)return [x.l];
+    const sin=p.replace(/^E\d{0,2}(?=\d{2,3}R|\d{4,6}$|[N20])/,''); // contraseña: el número en una línea y la E de su círculo en otra
+    if(/^E/.test(p)){x=pr(c.filter(x=>x.s===sin))||(sin.length>=4&&pr(c.filter(x=>x.s.includes(sin))))||(sin.length>=6&&pr(c.filter(x=>x.s.length>=5&&sin.includes(x.s))));
+      if(x){const e=lin.filter(l=>conSitio(l)&&eDe(l.t)&&Math.hypot(l.x-x.l.x,l.y-x.l.y)<(x.l.w||0)/2+4*x.l.h).sort((a,b)=>Math.hypot(a.x-x.l.x,a.y-x.l.y)-Math.hypot(b.x-x.l.x,b.y-x.l.y))[0];return e?[x.l,e]:[x.l]}}
+    for(const a of c)for(const b of c)if(a!==b&&a.s+b.s===p)return [a.l,b.l]; // el bastidor en dos líneas
+    return null}
+  function recorteDe(ls,lin,alto){ // ese trozo, como imagen
+    const im=lin.img,f=lin.f||1;if(!im||!ls)return '';try{const b=ls[0],g=b.a||0,co=Math.cos(g),se=Math.sin(g);let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;
+      for(const l of ls){const dx=l.x-b.x,dy=l.y-b.y,al=dx*co+dy*se,ab=-dx*se+dy*co,w=(l.w||l.h)/2,h=l.h/2;a0=Math.min(a0,al-w);a1=Math.max(a1,al+w);b0=Math.min(b0,ab-h);b1=Math.max(b1,ab+h)}
+      const m=0.35*b.h;a0-=m*2;a1+=m*2;b0-=m;b1+=m;const W=(a1-a0)*f,H=(b1-b0)*f,k=Math.min(3,(alto||88)/H,640/W),c=document.createElement('canvas');c.width=Math.max(1,Math.round(W*k));c.height=Math.max(1,Math.round(H*k));
+      const x=c.getContext('2d');x.imageSmoothingQuality='high';x.scale(k,k);x.translate(W/2,H/2);x.rotate(-g);const am=(a0+a1)/2,bm=(b0+b1)/2;x.drawImage(im,-(b.x+am*co-bm*se)*f,-(b.y+am*se+bm*co)*f);
+      return c.toDataURL('image/jpeg',0.8)}catch(e){return ''}}
+  // debajo de cada casilla: su trozo de foto y, si falta el número de la E, el aviso
+  function verDe(v,lin,usadas){const c=v?recorteDe(origen(v,lin,usadas),lin):'';
+    return (c?`<img class="frec" alt="Así sale en la foto" src="${c}">`:'')+(/^E\?/.test(v||'')?'<small class="fnoe">No se lee el número de la E: cámbialo por el de la foto.</small>':'')}
   function trozos(lin,props){ // lo que se puede tocar para ponerlo: lo encontrado y cada línea leída
     const out=[];const add=t=>{t=norm(t);if(t&&t.length<=40&&!out.includes(t))out.push(t)};
     props.forEach(add);
@@ -5077,7 +5290,7 @@ Devuelve solo JSON: {"valores":["uno por casilla, en el mismo orden"],"textos":[
         if(fallo)aviso('Google no ha podido; leyendo en el móvil…',0.05)}
       if(ia){lin=ia.lin;props=ia.val}
       else{
-        try{lin=await leerFoto(blob,aviso)}
+        try{lin=await leerPara(blob,clase(i),aviso)}
         catch(e){if(cancel||!p.isConnected)return;
           p.querySelector('.ft').innerHTML='<b>No se pudo leer la foto</b>'+escH(/fetch|network|load/i.test(String(e&&e.message||e))?'La primera vez hace falta internet (se descarga el lector). Vuelve a intentarlo con conexión.':String(e&&e.message||e))+(fallo?'<div class="dud">'+escH(fallo.message)+'</div>':'');
           p.querySelector('.bar').remove();
@@ -5091,15 +5304,16 @@ Devuelve solo JSON: {"valores":["uno por casilla, en el mismo orden"],"textos":[
       // de al lado (marca con su contraseña) solo si están vacías en el COP; y el otro lado (derecho / izquierdo) nunca: cada lado su foto
       const lado=x=>/derech|izquierd/i.test(info(x).lab),lados=ins.some(x=>x!==i&&lado(x));
       const marcar=(x,k)=>x===i||(!lados&&!norm(x.value)&&!!props[k]);
+      const usadas=new Set(),ver=props.map(v=>verDe(v,lin,usadas)),verX=extra.map(d=>verDe(d.v,lin,usadas));
       const nota=ia?`<div class="dud"><span class="ia">Leído con Google</span>${ia.dudas?' · Dudas: '+escH(ia.dudas):''}</div>`:sinRed?'<div class="dud">Sin internet: leído en el móvil.</div>':
         fallo?`<div class="dud">Leído en el móvil. ${escH(fallo.message)}</div>`:'';
-      p.innerHTML=`<div class="fh"><img alt="" src="${url}"><div class="ft"><b>${ninguno?'No he leído nada en la foto':'Leído de la foto'}</b>${ninguno?'Prueba más cerca, de frente y con buena luz.':props.some(Boolean)?'Revisa el valor y corrígelo si hace falta.':'No encuentro el dato: toca abajo el texto que sea o escríbelo.'}${nota}</div></div>`+
+      p.innerHTML=`<div class="fh"><img alt="" src="${url}"><div class="ft"><b>${ninguno?'No he leído nada en la foto':'Leído de la foto'}</b>${ninguno?'Prueba más cerca, de frente y con buena luz.':props.some(Boolean)?'Compara cada dato con su trozo de foto y corrígelo si hace falta.':'No encuentro el dato: toca abajo el texto que sea o escríbelo.'}${nota}</div></div>`+
         ins.map((x,k)=>{const ahora=norm(x.value),on=marcar(x,k);
-          return ins.length>1?`<div class="fpr${on?'':' off'}"><label><input type="checkbox" data-fpc="${k}"${on?' checked':''}>${escH(nombreDe(x))}${x===i?' · esta casilla':''}</label><input class="t fv${props[k]?' lleno':''}" data-fk="${k}" value="${escH(props[k]||x.value)}" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">${ahora&&ahora!==norm(props[k]||'')?`<small>Ahora pone: ${escH(ahora)}</small>`:''}</div>`
-          :`<div><label>${escH(nombreDe(x))}</label><input class="t fv${props[k]?' lleno':''}" data-fk="${k}" value="${escH(props[k]||x.value)}" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></div>`}).join('')+
+          return ins.length>1?`<div class="fpr${on?'':' off'}"><label><input type="checkbox" data-fpc="${k}"${on?' checked':''}>${escH(nombreDe(x))}${x===i?' · esta casilla':''}</label><input class="t fv${props[k]?' lleno':''}" data-fk="${k}" value="${escH(props[k]||x.value)}" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">${ver[k]}${ahora&&ahora!==norm(props[k]||'')?`<small>Ahora pone: ${escH(ahora)}</small>`:''}</div>`
+          :`<div><label>${escH(nombreDe(x))}</label><input class="t fv${props[k]?' lleno':''}" data-fk="${k}" value="${escH(props[k]||x.value)}" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">${ver[k]}</div>`}).join('')+
         (ins.length>1?`<p class="dud" style="margin:0">Solo se pone lo que esté marcado. ${lados?'Solo se rellena este lado. Si los dos llevan la misma, pulsa «Misma contraseña en los dos lados».':'Si no quieres cambiar una casilla, desmárcala.'}</p>`:'')+
         (extra.length?`<div class="fextra"><label>También en la foto: marca lo que quieras poner</label>${extra.map((d,k)=>{const ahora=norm(d.i.value);
-          return `<div class="fxr"><label><input type="checkbox" data-fc="${k}"${ahora?'':' checked'}>${escH(d.n)}</label><input class="t fv lleno" data-fe="${k}" value="${escH(d.v)}" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">${ahora?`<small>Ahora pone: ${escH(ahora)}</small>`:''}</div>`}).join('')}</div>`:'')+
+          return `<div class="fxr"><label><input type="checkbox" data-fc="${k}"${ahora?'':' checked'}>${escH(d.n)}</label><div class="${/^\d+$/.test(d.v)&&verX[k]?'fxl':''}"><input class="t fv lleno" data-fe="${k}" value="${escH(d.v)}" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">${verX[k]}</div>${ahora?`<small>Ahora pone: ${escH(ahora)}</small>`:''}</div>`}).join('')}</div>`:'')+
         (lin.length?`<div><label>Textos de la foto (toca uno para ponerlo${ins.length>1?' en su casilla':''})</label><div class="chips">${trozos(lin,props).map(t=>`<button type="button">${escH(t)}</button>`).join('')}</div></div>`:'')+
         `<div class="fb"><button type="button" class="ok" data-fok>✓ Poner${extra.length||ins.length>1?' marcados':''}</button><button type="button" data-fre>📷 Otra</button>${fallo&&fallo.clave?'<button type="button" data-fck>Cambiar clave</button>':''}<button type="button" data-fx aria-label="Cerrar">✕</button></div><button type="button" class="gal" data-fgal>Elegir una foto de la galería</button>`;
       const fk=k=>p.querySelector(`input.fv[data-fk="${k}"]`),fc=k=>p.querySelector(`[data-fpc="${k}"]`);
@@ -5150,7 +5364,7 @@ Devuelve solo JSON: {"valores":["uno por casilla, en el mismo orden"],"textos":[
   let pend=false;
   new MutationObserver(()=>{if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;decorar()})}).observe(document.body,{childList:true,subtree:true});
   decorar();
-  return {quiere,clase,proponer,contrasena,placaLocal,decorar,iaPedir,iaClave,formClave,pedirFoto,leerFoto};
+  return {realza,marcaVeh,esMaquina:l=>l.some(x=>PLACA_MAQ.test(x.t)),origen,recorteDe,quiere,clase,proponer,contrasena,placaLocal,decorar,iaPedir,iaClave,formClave,pedirFoto,leerFoto,leerPara};
 })();
 
 /* Dictar (13 nov 2026): un micro POR APARTADO y POR BLOQUE del COP, en lugar del botón «Dictar» global del 3 nov.
@@ -6823,7 +7037,8 @@ Devuelve solo JSON: {"bastidor":"","marca":"","dudas":""}`;
     const noms=[],nums=[],fechas=[],horas=[],notas=[];
     for(const x of T){let m;
       const f=/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/.exec(x.u),h=/\b(\d{1,2}:\d{2}(:\d{2})?)\b/.exec(x.u);
-      if(f||h){if(f)fechas.push({...x,v:f[0].replace(/[.\-]/g,'/')});if(h)horas.push({...x,v:h[1]});continue}
+      if(f||h){if(f)fechas.push({...x,v:f[1]+'/'+f[2]+'/'+(/^20\d\d$/.test(f[3])?f[3]:f[3].slice(0,2))}); // «23/10/2613»: la fecha pegada a la hora
+if(h)horas.push({...x,v:h[1]});continue}
       if((m=ETQ.exec(x.u))){noms.push({...x,k:tipo(m[1]),v:m[2]?kgDe(m[2]):null});continue}
       if(/^(25|50|75|100)$/.test(x.u)){notas.push(x);continue} // «100%» a mano que se lee sin el % (ningún eje pesa 25-100 kg)
       const v=kgDe(x.u);if(v!=null){nums.push({...x,v});continue}
@@ -6870,21 +7085,43 @@ Devuelve solo JSON: {"bastidor":"","marca":"","dudas":""}`;
   function bastLocal(lin){
     const vin=t=>t.toUpperCase().replace(/[\s.\-*:·]/g,'').replace(/[OQ]/g,'0').replace(/I/g,'1');
     let v='',pt=-1;
-    for(const l of lin){const s=vin(l.t);for(let i=0;i+17<=s.length;i++){const w=s.slice(i,i+17);if(!/^[A-HJ-NPR-Z0-9]{17}$/.test(w)||!/[A-Z]/.test(w)||!/\d/.test(w))continue;
+    for(const l of lin){const s=vin(l.t);for(let i=0;i+17<=s.length;i++){const w=s.slice(i,i+17);if(!/^[A-HJ-NPR-Z0-9]{17}$/.test(w)||!/[A-Z]/.test(w)||!/\d/.test(w)||(l.t.match(/\d/g)||[]).length<4)continue; // «YEAR Bobcat Company» no es un bastidor
+
       const p=(WMI[w.slice(0,3)]?4:0)+(s.length===17?2:0)+(/\d{5}$/.test(w)?1:0);if(p>pt){pt=p;v=w}}}
-    for(let i=0;i+1<lin.length&&!v;i++){const s=vin(lin[i].t+lin[i+1].t);if(/^[A-HJ-NPR-Z0-9]{17}$/.test(s))v=s} // partido en dos trozos
+    for(let i=0;i+1<lin.length&&!v;i++){const s=vin(lin[i].t+lin[i+1].t);if(/^[A-HJ-NPR-Z0-9]{17}$/.test(s)&&((lin[i].t+lin[i+1].t).match(/\d/g)||[]).length>=4)v=s} // partido en dos trozos
     const marca=WMI[v.slice(0,3)]||MARCAS.find(m=>lin.some(l=>l.t.toUpperCase().includes(m.split(/[\s-]/)[0])))||'';
     return {bastidor:v,marca,dudas:v?'':'No se ha encontrado el bastidor en la foto.'};
   }
+  function fallosTicket(o){ // cuántas cosas no cuadran o faltan en el ticket leído
+    if(!o.ejes.length)return 99;let n=0;const sinB=(a,b)=>String(a)===String(b)||String(a).replace(/8/g,'0')===String(b).replace(/8/g,'0');
+    for(const e of o.ejes){const r1=kgN(e.rueda1),r2=kgN(e.rueda2),br=kgN(e.bruto),ne=kgN(e.neto),ta=/^[08]*$/.test(e.tara||'')?0:kgN(e.tara);
+      if(r1==null||r2==null)n++;if(br==null)n++;if(ne==null)n++;if(!e.fecha)n++;
+      if(r1!=null&&r2!=null&&br!=null&&Math.abs(r1+r2-br)>10&&!sinB(r1+r2,br))n+=2;if(br!=null&&ne!=null&&!sinB(br-ta,ne))n+=2}
+    return n}
   async function leerTicket(blob,aviso,c){ // c: el ticket ya recortado y de pie (se lee mejor que la foto entera)
     if(conGoogle())try{const {o}=await FotoPunto.iaPedir(blob,P_TICKET,aviso);return o}catch(e){console.warn('Google',e)}
-    aviso&&aviso('Leyendo en el móvil…');const L=await leerMovil(c||await fotoCanvas(blob),aviso);
-    return L?ticketLocal(L):ticketDeLineas(await lineas(blob));
+    aviso&&aviso('Leyendo en el móvil…');const cv=c||await fotoCanvas(blob),L=await leerMovil(cv,aviso);
+    if(!L)return ticketDeLineas(await lineas(blob));
+    // 28 dic: el ticket se comprueba solo (rueda 1 + rueda 2 = bruto, bruto − tara = neto). Si algo no cuadra o falta (foto oscura,
+    // movida, tinta floja) se lee otra vez con más contraste y vale la lectura que más cuadre
+    const a=ticketLocal(L),fa=fallosTicket(a);if(!fa)return a;
+    aviso&&aviso('Leyendo otra vez con más contraste…');const L2=await leerMovil(FotoPunto.realza(cv),aviso);if(!L2)return a;
+    const b=ticketLocal(L2);if(fallosTicket(b)>=fa)return a;
+    const fe=[...b.ejes,...a.ejes].map(e=>e.fecha).find(Boolean);b.ejes.forEach((e,i)=>{if(!e.fecha&&fe){const x=a.ejes[i]||{};e.fecha=x.fecha||fe;e.hora=e.hora||x.hora||''}});
+    for(const k of ['conductor','deposito','porcentaje','enganche','otras'])if(!b[k]&&a[k])b[k]=a[k]; // las notas a mano, de la que las haya visto
+    return b;
   }
   async function leerBast(blob,aviso){
     if(conGoogle())try{const {o}=await FotoPunto.iaPedir(blob,P_BAST,aviso);return o}catch(e){console.warn('Google',e)}
-    aviso&&aviso('Leyendo en el móvil…');const L=await leerMovil(await fotoCanvas(blob),aviso);
-    if(L)return bastLocal(L);
+    aviso&&aviso('Leyendo en el móvil…');
+    if(typeof LectorLocal!=='undefined'&&!window.__SIN_PADDLE){
+      // 28 dic: con lo mismo que la cámara de los COP: bastidor en dos líneas, segunda lectura con más contraste si no sale, y en las
+      // máquinas (Bobcat, Sany, Develon) su número de identificación aunque no tenga 17
+      const L=await FotoPunto.leerPara(blob,'vin',aviso),o=bastLocal(L),v=FotoPunto.proponer('vin',L);
+      if(v&&v!==o.bastidor&&(!o.bastidor||WMI[v.slice(0,3)]&&!WMI[o.bastidor.slice(0,3)])){o.bastidor=v;o.dudas='';o.marca=WMI[v.slice(0,3)]||o.marca}
+      const maq=FotoPunto.esMaquina(L);if(!o.bastidor&&maq){const n=FotoPunto.proponer('serie',L);if(n){o.bastidor=n;o.corto=1;o.dudas='El número es el de identificación de la máquina ('+n.length+' caracteres).'}}
+      if(!WMI[o.bastidor.slice(0,3)]){const m=FotoPunto.marcaVeh(L);if(m)o.marca=m}
+      return o}
     const L2=await lineas(blob);return {bastidor:vinDe(L2.join(' ')),marca:'',dudas:'Leído con el lector del móvil: repasa el bastidor.'};
   }
   function ponTicket(o){ // lo leído pasa al pesaje; lo que ya tocó a mano también se cambia (es una foto nueva), pero se avisa
@@ -6925,7 +7162,7 @@ Devuelve solo JSON: {"bastidor":"","marca":"","dudas":""}`;
     const v=vinDe(o.bastidor)||norm(o.bastidor).toUpperCase().replace(/\s/g,'');
     if(v)P.bastidor=v;
     const m=WMI[v.slice(0,3)]||norm(o.marca).toUpperCase();if(m)P.marca=m;
-    P.leido.bast={dudas:norm(o.dudas)+(v&&v.length!==17?` El bastidor leído tiene ${v.length} caracteres (deben ser 17).`:'')};
+    P.leido.bast={dudas:norm(o.dudas)+(v&&v.length!==17&&!o.corto?` El bastidor leído tiene ${v.length} caracteres (deben ser 17).`:'')};
     dudasJuntas();
   }
 
@@ -7188,7 +7425,7 @@ ${sello()?'':selloHtml()}<button type="button" class="primary gen" data-pcrear>C
     ask('PDF listo',`<p><b>${esc(name)}</b></p>${falta.length?`<p class="hint" style="color:var(--bad)">Falta ${esc(falta.join(', '))}.</p>`:''}<p class="hint">Por correo va adjunto, con el asunto «${esc(subject)}».</p>`,
       [['Solo guardar','',()=>saveWord(L)],['Enviar por correo','primary',()=>sendWord(L)]]);
   }
-  return {abrirLista,recorteTicket,recorteSello,selloDePdf,pdfDe,ponTicket,ponBast,ticketDeLineas,get P(){return P},set P(v){P=v},pintar};
+  return {leerTicket,leerBast,girar,abrirLista,recorteTicket,recorteSello,selloDePdf,pdfDe,ponTicket,ponBast,ticketDeLineas,get P(){return P},set P(v){P=v},pintar};
 })();
 
 /* Reformas (lo pidió Daniel, 4 nov): «Datos para proyecto Reforma de Importancia» (plantilla PDF de 3 hojas, apartados 1-11)
